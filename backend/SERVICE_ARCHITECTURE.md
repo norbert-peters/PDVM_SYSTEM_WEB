@@ -29,7 +29,7 @@ PostgreSQL: auth · system · Mandanten-DBs
 | `PdvmDatabase` | `core/pdvm_datenbank.py` | Zentraler Lesezugriff auf alle PDVM-Tabellen, Routing nach Tabellenname, Tabellennamen-Validierung |
 | `central_write_service` | `core/central_write_service.py` | Einziger Schreibpfad (`create_record_central`, `update_record_central`, `delete_record_central`) inkl. Actor-Kontext aus der GCS-Session |
 | `PdvmCentralDatabase` | `core/pdvm_central_datenbank.py` | Business-Schicht für einen Datensatz: `.load()`, `get_value`/`set_value`, Historie und Stichtag |
-| `PdvmCentralSystemsteuerung` (GCS) | `core/pdvm_central_systemsteuerung.py` | Sitzungskontext je Benutzer und Mandant: Pools, Stichtag, Benutzer-/Mandanteneinstellungen (`msy_systemsteuerung`, `msy_anwendungsdaten`, `msy_layout`) |
+| `PdvmCentralSystemsteuerung` (GCS) | `core/pdvm_central_systemsteuerung.py` | Sitzungskontext je Benutzer und Mandant: Pools, Stichtag, Benutzer-/Mandanteneinstellungen (`msy_systemsteuerung`, `msy_anwendungsdaten`, `msy_layout`); Spezifikation: `docs/specs/PDVM_GCS_SPEC_V1.md` |
 | `pdvm_table_schema`, `pdvm_mandant_provisioning`, `mandant_setup_service`, `mandant_access` | `core/` | Standard-Tabellenstruktur, Anlage der Mandantentabellen, Mandant anlegen (`create_mandant`: Satz, Zuweisung, Datenbank; Aktion `mandant.setup`), Mandanten-Zulassung eines Benutzers (`MANDANTEN.LIST`, Login/Wahl/Listen) |
 | `mandant_delete_service`, `mandant_tombstone` | `core/` | Mandant löschen (Aktion `mandant.delete`: `pg_dump`-Sicherung nach `database/backups/mandant_geloescht/` bzw. `MANDANT_DELETE_BACKUP_DIR`, `DROP DATABASE`, Benutzerzuordnungen entfernen, `gilt_bis` = `created_at`); `mandant_tombstone` erkennt den Löschmarker und filtert ihn stichtagsunabhängig aus allen Lesepfaden von `asy_mandanten` |
 | `PdvmDateTime` | `core/pdvm_datetime.py` | Einzige Umrechnung zwischen Python-/JS-Datum und dem PDVM-Format `YYYYDDD.FRACTION` (Regel 1.9) |
@@ -47,6 +47,7 @@ Sonderpfade (dokumentierte Ausnahmen in Regel 1.1/1.13):
 | Zugangsdaten | `credential_store.py` (`.env` + entschlüsselter Cache), `credential_service.py` (Tabelle `asy_credentials`, setzen/Status), `secret_box.py` (Fernet, `PDVM_SECRET_KEY`) |
 | Textvorlagen | `text_template_service.py` (Auswahl nach Schlüssel/aktiv/freigegebener Sprache, Rendern inkl. HTML, Prüfen, Schreib-Guard mit Rollen und Freigabelogik, Kopie), siehe [PDVM_TEXTVORLAGEN_SPEC_V1.md](../docs/specs/PDVM_TEXTVORLAGEN_SPEC_V1.md) |
 | Neuanlage (Draft) | `workflow_draft_service.py`, `workflow_draft_access.py` |
+| Icons | `icon_service.py` (Stand aus `sys_icons`: Manifest, Bundle, Dateien, Katalog, erzeugte App-SVGs; Modul-Cache; Schreib-Guard `superadmin`, Upload), `icon_files.py` (SVG-Bereinigung, PNG-Prüfung), `icon_records.py` (Satzformen, Hash, Strukturprüfung), `icon_compose.py` (App-Icon aus Master, Buchstabe und Farben, deterministisch), siehe [PDVM_ICONS_SPEC_V1.md](../docs/specs/PDVM_ICONS_SPEC_V1.md) |
 | Views | `view_service.py`, `view_matrix_service.py`, `view_state_service.py`, `view_table_state_service.py` |
 | Control Dictionary | `control_dict_service.py`, `control_template_service.py`, `control_runtime_service.py` |
 | Menü, Dropdowns, Systemdaten | `menu_editor_service.py`, `dropdown_service.py`, `systemdaten_service.py` |
@@ -72,8 +73,9 @@ Registriert in `app/main.py`:
 | `/api/frame-actions` | `frame_actions.py` (`POST /{id}/run` führt eine Aktion aus, `POST /state` liefert Rechte und Zustände je Satz; Register und Prüfung in `frame_action_service.py`, Regel 2.17) |
 | `/api/public` | `public_frames.py` (`GET /login-frames`, ohne Token: die drei Login-Frames; Allowlist, Typprüfung und Laden in `public_frame_service.py`, Begrenzung je IP über `rate_limit.py`, Regel 2.15) |
 | `/api/credentials` | `credentials.py` (Zugangsdaten setzen/Status, nur Admin, write-only) |
+| `/api/icons` | `icons.py` (`GET /manifest`, `/bundle/{hash}.json`, `/file/{hash}`, `/app/{key}.svg` ohne Token, inhaltsadressiert gecacht, Begrenzung je IP; `GET /catalog` angemeldet; `POST /upload` nur `superadmin`; Logik in `icon_service.py`, Regel 1.25) |
 | `/api/control`, `/api/import`, `/api/releases` | `control_dict.py`, `import_data.py`, `releases.py` |
-| `/api/layout` | `layout.py` (Theming, siehe [THEMING_SYSTEM.md](../docs/specs/THEMING_SYSTEM.md)) |
+| `/api/layout` | `layout.py` (Theming inkl. `preferences/theme` und `preferences/icon`, siehe [THEMING_SYSTEM.md](../docs/specs/THEMING_SYSTEM.md)) |
 
 ## Typischer Ablauf
 

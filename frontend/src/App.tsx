@@ -17,6 +17,14 @@ import { AuthProvider, useAuth } from './contexts/AuthContext'
 import type { Mandant } from './contexts/AuthContext'
 import { authAPI } from './api/client'
 import { PdvmDialogModal } from './components/common/PdvmDialogModal'
+import { AppFavicon } from './components/common/AppFavicon'
+import { useMenu } from './contexts/MenuContext'
+
+/** Favicon der aktiven Anwendung (ROOT.ICON des Menüs, sonst System-Icon) */
+function MenuFavicon() {
+  const { currentMenu, currentApp } = useMenu()
+  return <AppFavicon iconRef={currentMenu?.ROOT?.ICON} appName={currentApp} />
+}
 
 function AppContent() {
   const { token, mandantId, login, updateToken, logout, selectMandant } = useAuth()
@@ -154,12 +162,22 @@ function AppContent() {
 
   // Kein Token → Login
   if (!token) {
-    return <Login onLogin={handleLogin} />
+    return (
+      <>
+        <AppFavicon iconRef="app:system" />
+        <Login onLogin={handleLogin} />
+      </>
+    )
   }
 
   // Token aber kein Mandant → Mandantenauswahl
   if (!mandantId) {
-    return <MandantSelect onMandantSelected={handleMandantSelected} />
+    return (
+      <>
+        <AppFavicon iconRef="app:system" />
+        <MandantSelect onMandantSelected={handleMandantSelected} />
+      </>
+    )
   }
 
   // Token + Mandant → Dashboard mit neuem Layout
@@ -167,6 +185,7 @@ function AppContent() {
     <BrowserRouter>
       <ThemeProvider>
       <MenuProvider>
+        <MenuFavicon />
         <AppLayout>
           <PdvmDialogModal
             open={idleWarningOpen}

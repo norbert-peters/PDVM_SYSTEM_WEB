@@ -9,6 +9,7 @@ import { StichtagsBar } from './StichtagsBar';
 import { Sidebar } from './Sidebar';
 import { HorizontalNav } from './HorizontalNav';
 import { useMenu } from '../../contexts/MenuContext';
+import { useIcons } from '../../contexts/IconContext';
 import { HorizontalMenu } from '../menu/HorizontalMenu';
 import { VerticalMenu } from '../menu/VerticalMenu';
 import { executeMenuCommand } from '../../utils/menuHandlers';
@@ -55,6 +56,10 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
   const isViewRoute = location.pathname.startsWith('/view/');
   const menu = useMenu();
   const appHeading = toDisplayHeading(menu.currentApp);
+  const { bundle: iconBundle } = useIcons();
+  // App-Icon mit dem Namen der Anwendung (Kleinbuchstaben), nur wenn es im Katalog existiert
+  const appIconKey = String(menu.currentApp ?? '').trim().toLowerCase();
+  const appIconRef = appIconKey && iconBundle?.apps[appIconKey] ? `app:${appIconKey}` : undefined;
   
   // Lade Startmenü nach Mount
   useEffect(() => {
@@ -123,7 +128,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
 
       {/* Stichtagsbar als eigene Layout-Zeile unter dem Header */}
       <div className="stichtags-row">
-        <StichtagsBar heading={appHeading} />
+        <StichtagsBar heading={appHeading} headingIcon={appIconRef} />
       </div>
       
       {/* Horizontales Menü (GRUND) */}

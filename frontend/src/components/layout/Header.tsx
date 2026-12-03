@@ -6,6 +6,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
+import { PdvmIcon } from '../common/PdvmIcon';
 
 export const Header: React.FC = () => {
   const { currentUser, currentMandant } = useAuth();
@@ -42,14 +43,7 @@ export const Header: React.FC = () => {
       {/* Left: Logo & Branding */}
       <div className="header-left">
         <div className="header-logo">
-        <img 
-          src={'/logo.svg'} 
-          alt="Logo"
-          onError={(e) => {
-            // Fallback wenn Bild nicht gefunden
-            e.currentTarget.style.display = 'none';
-          }}
-        />
+        <PdvmIcon icon="app:system" size={40} />
         <span className="header-app-title">PDVM System</span>
         </div>
       </div>

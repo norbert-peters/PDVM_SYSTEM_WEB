@@ -6,6 +6,7 @@
  */
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from './AuthContext';
+import { useIcons } from './IconContext';
 import { layoutApi, type ResolvedThemeResponse, type ThemeMode } from '../api/layout';
 import { themeTokensToCssVars } from '../utils/themeVars';
 import { applyLayoutAttributes } from '../utils/layoutAttributes';
@@ -86,6 +87,7 @@ function clearTheme(applied: Set<string>) {
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { mandantId } = useAuth();
+  const { syncIconMode } = useIcons();
   const [currentTheme, setCurrentTheme] = useState<ResolvedThemeResponse | null>(null);
   const [themeName, setThemeName] = useState<ThemeMode>(readLastMode);
   const [isLoading, setIsLoading] = useState(false);
@@ -97,7 +99,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     appliedRef.current = applyTheme(theme, appliedRef.current);
     setCurrentTheme(theme);
     setThemeName(theme.mode);
-  }, []);
+    syncIconMode(theme.icon_mode); // Icon-Variante des Benutzers (neben THEME_MODE gespeichert)
+  }, [syncIconMode]);
 
   // mode=undefined -> gespeicherte Benutzer-Praeferenz des Servers
   const load = useCallback(async (mode?: ThemeMode) => {

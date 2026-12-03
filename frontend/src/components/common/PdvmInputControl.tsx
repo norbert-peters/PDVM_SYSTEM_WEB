@@ -6,6 +6,9 @@ import { PdvmBorderInput, PdvmColorInput, PdvmFontInput, PdvmLengthInput } from 
 import { PdvmThemePreview } from './PdvmThemePreview'
 import { PdvmSecretInput } from './PdvmSecretInput'
 import { PdvmTextEditorModal } from './PdvmTextEditorModal'
+import { PdvmIconPicker, type IconPickerKind } from './PdvmIconPicker'
+import { PdvmIconColorInput } from './PdvmIconColorInput'
+import { PdvmIconUpload } from './PdvmIconUpload'
 import { dateToPdvmFloat, pdvmFloatToDate, pdvmNowFloat } from '../../utils/pdvmDateTime'
 import { readRootCssVar } from '../../utils/themeTokens'
 import './PdvmInputControl.css'
@@ -21,6 +24,8 @@ export type PdvmInputType = 'string' | 'number' | 'text' | 'dropdown' | 'multi_d
   | 'text_popup'
   // Frame-Aktionen (Regel 2.17): Button bzw. reine Hinweisanzeige, siehe frames/frameActions.tsx
   | 'action' | 'info'
+  // Icons (Regel 1.25): Referenz waehlen, Farbschema waehlen, Datei fuer ein individuelles Icon (siehe PdvmIconPicker u. a.)
+  | 'icon_picker' | 'icon_color' | 'icon_upload'
 
 export type PdvmDropdownOption = { value: string; label: string; disabled?: boolean }
 export type PdvmElementDefinition = {
@@ -266,6 +271,7 @@ function normalizeInputType(value: any): PdvmInputType {
   if (t === 'password_input') return 'password_input'
   if (t === 'text_popup') return 'text_popup'
   if (t === 'action' || t === 'info') return t
+  if (t === 'icon_picker' || t === 'icon_color' || t === 'icon_upload') return t
   return 'string'
 }
 
@@ -1392,6 +1398,30 @@ export function PdvmInputControl(props: {
               </div>
             )
           })()
+        ) : null}
+
+        {effectiveType === 'icon_picker' ? (
+          (() => {
+            const cfg = asObject(readCfgValue(props.resolvedConfigs, ['icon_picker']))
+            const kinds = (Array.isArray(cfg.kinds) ? cfg.kinds : []).filter((k: any): k is IconPickerKind => k === 'glyph' || k === 'app' || k === 'custom')
+            return (
+              <PdvmIconPicker id={props.id} label={props.label} value={stringValue} disabled={disabled} kinds={kinds} onChange={props.onChange} />
+            )
+          })()
+        ) : null}
+
+        {effectiveType === 'icon_color' ? (
+          <PdvmIconColorInput
+            id={props.id}
+            value={stringValue}
+            source={asObject(readCfgValue(props.resolvedConfigs, ['icon_color'])).source === 'scheme' ? 'scheme' : 'glyph'}
+            disabled={disabled}
+            onChange={props.onChange}
+          />
+        ) : null}
+
+        {effectiveType === 'icon_upload' ? (
+          <PdvmIconUpload id={props.id} value={stringValue} disabled={disabled} onChange={props.onChange} />
         ) : null}
 
         {effectiveType === 'password' ? (

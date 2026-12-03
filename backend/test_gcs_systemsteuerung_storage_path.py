@@ -63,3 +63,33 @@ def test_gcs_uses_msy_systemsteuerung_and_delegates_save(monkeypatch):
 
     asyncio.run(gcs.save_all_values())
     assert gcs.systemsteuerung.saved is True
+
+
+def test_gcs_delete_value_removes_field_and_saves():
+    """Regression: DELETE /api/gcs/value braucht PdvmCentralSystemsteuerung.delete_value."""
+    import asyncio
+
+    class FakeSystemsteuerung:
+        def __init__(self):
+            self.data = {"g": {"f": 1, "other": 2}}
+            self.saved = 0
+
+        def delete_field(self, gruppe, feld):
+            del self.data[gruppe][feld]
+
+        async def save_all_values(self, *args, **kwargs):
+            self.saved += 1
+
+    gcs = object.__new__(gcs_module.PdvmCentralSystemsteuerung)
+    gcs.user_guid = uuid.uuid4()
+    gcs.actor_ip = None
+    gcs.systemsteuerung = FakeSystemsteuerung()
+
+    assert asyncio.run(gcs.delete_value("g", "f")) is True
+    assert gcs.systemsteuerung.data == {"g": {"other": 2}}
+    assert gcs.systemsteuerung.saved == 1
+
+    # Unbekanntes Feld: nichts gelöscht, nichts gespeichert
+    assert asyncio.run(gcs.delete_value("g", "f")) is False
+    assert asyncio.run(gcs.delete_value("x", "f")) is False
+    assert gcs.systemsteuerung.saved == 1

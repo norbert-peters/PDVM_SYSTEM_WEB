@@ -17,11 +17,22 @@ def _is_text_template_table(table_name: str) -> bool:
     return str(table_name or "").strip().lower() in {"sys_textvorlagen", "msy_textvorlagen"}
 
 
+def _is_icon_table(table_name: str) -> bool:
+    return str(table_name or "").strip().lower() == "sys_icons"
+
+
 def _text_templates():
     # Lazy: text_template_service importiert diesen Gateway.
     from app.core import text_template_service
 
     return text_template_service
+
+
+def _icons():
+    # Lazy: icon_service importiert diesen Gateway.
+    from app.core import icon_service
+
+    return icon_service
 
 
 def _parse_uuid_optional(value: Any) -> Optional[uuid.UUID]:
@@ -118,6 +129,12 @@ async def update_record_central(
             table=table_name, uid=uid_obj, new_daten=daten, gcs=gcs, actor_user_uid=actor_user_uid,
             system_pool=resolved_system_pool, mandant_pool=resolved_mandant_pool,
         )
+    icon_guarded = _is_icon_table(table_name)
+    if icon_guarded:
+        daten = await _icons().guard_write(
+            table=table_name, uid=uid_obj, new_daten=daten, gcs=gcs, actor_user_uid=actor_user_uid,
+            system_pool=resolved_system_pool, mandant_pool=resolved_mandant_pool,
+        )
     resolved_actor_user_uid, resolved_actor_ip = resolve_actor_context(
         gcs=gcs,
         actor_user_uid=actor_user_uid,
@@ -135,6 +152,11 @@ async def update_record_central(
     )
     if guarded and result is not None:
         await _text_templates().after_write(
+            table=table_name, uid=uid_obj, daten=daten,
+            system_pool=resolved_system_pool, mandant_pool=resolved_mandant_pool,
+        )
+    if icon_guarded and result is not None:
+        await _icons().after_write(
             table=table_name, uid=uid_obj, daten=daten,
             system_pool=resolved_system_pool, mandant_pool=resolved_mandant_pool,
         )
@@ -185,6 +207,12 @@ async def create_record_central(
             table=table_name, uid=uid_obj, new_daten=daten, gcs=gcs, actor_user_uid=actor_user_uid,
             system_pool=resolved_system_pool, mandant_pool=resolved_mandant_pool,
         )
+    icon_guarded = _is_icon_table(table_name)
+    if icon_guarded:
+        daten = await _icons().guard_write(
+            table=table_name, uid=uid_obj, new_daten=daten, gcs=gcs, actor_user_uid=actor_user_uid,
+            system_pool=resolved_system_pool, mandant_pool=resolved_mandant_pool,
+        )
 
     created = await db.create(
         uid=uid_obj,
@@ -196,6 +224,11 @@ async def create_record_central(
     )
     if guarded:
         await _text_templates().after_write(
+            table=table_name, uid=uid_obj, daten=daten,
+            system_pool=resolved_system_pool, mandant_pool=resolved_mandant_pool,
+        )
+    if icon_guarded:
+        await _icons().after_write(
             table=table_name, uid=uid_obj, daten=daten,
             system_pool=resolved_system_pool, mandant_pool=resolved_mandant_pool,
         )
@@ -227,4 +260,6 @@ async def delete_record_central(
         mandant_pool=resolved_mandant_pool,
     )
     uid_obj = uid if isinstance(uid, uuid.UUID) else uuid.UUID(str(uid))
+    if _is_icon_table(table_name):
+        await _icons().guard_delete(gcs=gcs)
     return await db.delete(uid_obj, soft_delete=soft_delete)

@@ -36,7 +36,8 @@ Alle Items teilen sich folgende Basis-Eigenschaften:
 "GUID": {
   "type": "BUTTON",
   "label": "Beschriftung",
-  "icon": "icon_name",      // Optional
+  "icon": "icon_name",      // Optional: Lucide-Name, "app:<key>" oder "sys:<key>" (siehe PDVM_ICONS_SPEC_V1.md)
+  "icon_color": "blau",     // Optional: Farbschema für Glyphen
   "parent_guid": "GUID",    // Null für Root-Level
   "sort_order": 1,          // Sortierung innerhalb der Ebene
   "visible": true,

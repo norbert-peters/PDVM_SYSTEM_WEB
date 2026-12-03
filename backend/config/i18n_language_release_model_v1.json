@@ -6,7 +6,8 @@
     "sys_dropdowndaten",
     "sys_beschreibungen",
     "sys_textvorlagen",
-    "msy_textvorlagen"
+    "msy_textvorlagen",
+    "sys_icons"
   ],
   "required_release_fields": [
     "version",

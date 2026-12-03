@@ -96,7 +96,7 @@ export function PdvmFrameForm(props: {
               key={field.key}
               label={field.label}
               tooltip={field.tooltip}
-              type={field.type as 'string' | 'text' | 'text_popup' | 'number' | 'true_false' | 'password' | 'password_input' | 'dropdown'}
+              type={field.type as 'string' | 'text' | 'text_popup' | 'number' | 'true_false' | 'password' | 'password_input' | 'dropdown' | 'icon_picker' | 'icon_color' | 'icon_upload'}
               value={raw ?? field.default ?? ''}
               onChange={(value) => onChange(writeFieldValue(data, field, value))}
               readOnly={field.read_only || locked}

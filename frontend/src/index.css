@@ -24,4 +24,5 @@
 /* ===== Component Styles (aktiv) ===== */
 @import './styles/components/tabs.css';
 @import './styles/components/dialog.css';
+@import './styles/components/pdvm-icon.css';
 

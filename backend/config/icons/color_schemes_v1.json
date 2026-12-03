@@ -1,0 +1,856 @@
+{
+  "version": 1,
+  "schemes": [
+    {
+      "key": "amber",
+      "label": {
+        "DE-DE": "Bernstein",
+        "EN-US": "Amber"
+      },
+      "LIGHT": {
+        "HELL": "#FFECB3",
+        "DUNKEL": "#FFC107",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#FFA000",
+        "DUNKEL": "#FF6F00",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "GLYPH": {
+        "LIGHT": "#F26900",
+        "DARK": "#FFC107"
+      }
+    },
+    {
+      "key": "amber_a",
+      "label": {
+        "DE-DE": "Bernstein (Akzent)",
+        "EN-US": "Amber (accent)"
+      },
+      "LIGHT": {
+        "HELL": "#FFE57F",
+        "DUNKEL": "#FFC400",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#FFC400",
+        "DUNKEL": "#FFAB00",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "GLYPH": {
+        "LIGHT": "#BF8000",
+        "DARK": "#FFC400"
+      }
+    },
+    {
+      "key": "blau",
+      "label": {
+        "DE-DE": "Blau",
+        "EN-US": "Blue"
+      },
+      "LIGHT": {
+        "HELL": "#BBDEFB",
+        "DUNKEL": "#2196F3",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#1976D2",
+        "DUNKEL": "#0D47A1",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#2196F3",
+        "DARK": "#2196F3"
+      }
+    },
+    {
+      "key": "blau_a",
+      "label": {
+        "DE-DE": "Blau (Akzent)",
+        "EN-US": "Blue (accent)"
+      },
+      "LIGHT": {
+        "HELL": "#82B1FF",
+        "DUNKEL": "#2979FF",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#2979FF",
+        "DUNKEL": "#2962FF",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#2979FF",
+        "DARK": "#2979FF"
+      }
+    },
+    {
+      "key": "blaugrau",
+      "label": {
+        "DE-DE": "Blaugrau",
+        "EN-US": "Blue grey"
+      },
+      "LIGHT": {
+        "HELL": "#CFD8DC",
+        "DUNKEL": "#607D8B",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#455A64",
+        "DUNKEL": "#263238",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#607D8B",
+        "DARK": "#607D8B"
+      }
+    },
+    {
+      "key": "braun",
+      "label": {
+        "DE-DE": "Braun",
+        "EN-US": "Brown"
+      },
+      "LIGHT": {
+        "HELL": "#D7CCC8",
+        "DUNKEL": "#795548",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#6D4C41",
+        "DUNKEL": "#3E2723",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#795548",
+        "DARK": "#D7CCC8"
+      }
+    },
+    {
+      "key": "cyan",
+      "label": {
+        "DE-DE": "Cyan",
+        "EN-US": "Cyan"
+      },
+      "LIGHT": {
+        "HELL": "#B2EBF2",
+        "DUNKEL": "#00BCD4",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#1976D2",
+        "DUNKEL": "#006064",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#1976D2",
+        "DARK": "#00BCD4"
+      }
+    },
+    {
+      "key": "cyan_a",
+      "label": {
+        "DE-DE": "Cyan (Akzent)",
+        "EN-US": "Cyan (accent)"
+      },
+      "LIGHT": {
+        "HELL": "#84FFFF",
+        "DUNKEL": "#00E5FF",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#00E5FF",
+        "DUNKEL": "#00B8D4",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "GLYPH": {
+        "LIGHT": "#009CB4",
+        "DARK": "#00E5FF"
+      }
+    },
+    {
+      "key": "deep_orange",
+      "label": {
+        "DE-DE": "Dunkelorange",
+        "EN-US": "Deep orange"
+      },
+      "LIGHT": {
+        "HELL": "#FFCCBC",
+        "DUNKEL": "#FF5722",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#E64A19",
+        "DUNKEL": "#BF360C",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#FF5722",
+        "DARK": "#FF5722"
+      }
+    },
+    {
+      "key": "deep_orange_a",
+      "label": {
+        "DE-DE": "Dunkelorange (Akzent)",
+        "EN-US": "Deep orange (accent)"
+      },
+      "LIGHT": {
+        "HELL": "#FF9E80",
+        "DUNKEL": "#FF3D00",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#FF3D00",
+        "DUNKEL": "#DD2C00",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#FF3D00",
+        "DARK": "#FF3D00"
+      }
+    },
+    {
+      "key": "deep_purple",
+      "label": {
+        "DE-DE": "Dunkellila",
+        "EN-US": "Deep purple"
+      },
+      "LIGHT": {
+        "HELL": "#D1C4E9",
+        "DUNKEL": "#673AB7",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#512DA8",
+        "DUNKEL": "#311B92",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#673AB7",
+        "DARK": "#D1C4E9"
+      }
+    },
+    {
+      "key": "deep_purple_a",
+      "label": {
+        "DE-DE": "Dunkellila (Akzent)",
+        "EN-US": "Deep purple (accent)"
+      },
+      "LIGHT": {
+        "HELL": "#D1C4E9",
+        "DUNKEL": "#651FFF",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#651FFF",
+        "DUNKEL": "#6200EA",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#651FFF",
+        "DARK": "#D1C4E9"
+      }
+    },
+    {
+      "key": "gelb",
+      "label": {
+        "DE-DE": "Gelb",
+        "EN-US": "Yellow"
+      },
+      "LIGHT": {
+        "HELL": "#FFF9C4",
+        "DUNKEL": "#FFEB3B",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#FBC02D",
+        "DUNKEL": "#F57F17",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "GLYPH": {
+        "LIGHT": "#DC7215",
+        "DARK": "#FFEB3B"
+      }
+    },
+    {
+      "key": "gelb_a",
+      "label": {
+        "DE-DE": "Gelb (Akzent)",
+        "EN-US": "Yellow (accent)"
+      },
+      "LIGHT": {
+        "HELL": "#FFFF8D",
+        "DUNKEL": "#FFEA00",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#FFEA00",
+        "DUNKEL": "#FFD600",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "GLYPH": {
+        "LIGHT": "#A68B00",
+        "DARK": "#FFEA00"
+      }
+    },
+    {
+      "key": "grau",
+      "label": {
+        "DE-DE": "Grau",
+        "EN-US": "Grey"
+      },
+      "LIGHT": {
+        "HELL": "#F5F5F5",
+        "DUNKEL": "#9E9E9E",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#5D4037",
+        "DUNKEL": "#212121",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#5D4037",
+        "DARK": "#9E9E9E"
+      }
+    },
+    {
+      "key": "gruen",
+      "label": {
+        "DE-DE": "Grün",
+        "EN-US": "Green"
+      },
+      "LIGHT": {
+        "HELL": "#C8E6C9",
+        "DUNKEL": "#4CAF50",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#388E3C",
+        "DUNKEL": "#1B5E20",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#388E3C",
+        "DARK": "#4CAF50"
+      }
+    },
+    {
+      "key": "gruen_a",
+      "label": {
+        "DE-DE": "Grün (Akzent)",
+        "EN-US": "Green (accent)"
+      },
+      "LIGHT": {
+        "HELL": "#B9F6CA",
+        "DUNKEL": "#00E676",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#00E676",
+        "DUNKEL": "#00C853",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "GLYPH": {
+        "LIGHT": "#00AA47",
+        "DARK": "#00E676"
+      }
+    },
+    {
+      "key": "hellblau",
+      "label": {
+        "DE-DE": "Hellblau",
+        "EN-US": "Light blue"
+      },
+      "LIGHT": {
+        "HELL": "#B3E5FC",
+        "DUNKEL": "#2196F3",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#1976D2",
+        "DUNKEL": "#01579B",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#2196F3",
+        "DARK": "#2196F3"
+      }
+    },
+    {
+      "key": "hellblau_a",
+      "label": {
+        "DE-DE": "Hellblau (Akzent)",
+        "EN-US": "Light blue (accent)"
+      },
+      "LIGHT": {
+        "HELL": "#80D8FF",
+        "DUNKEL": "#00B0FF",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#00B0FF",
+        "DUNKEL": "#0091EA",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "GLYPH": {
+        "LIGHT": "#0091EA",
+        "DARK": "#00B0FF"
+      }
+    },
+    {
+      "key": "hellgruen",
+      "label": {
+        "DE-DE": "Hellgrün",
+        "EN-US": "Light green"
+      },
+      "LIGHT": {
+        "HELL": "#DCEDC8",
+        "DUNKEL": "#8BC34A",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#689F38",
+        "DUNKEL": "#33691E",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#689F38",
+        "DARK": "#8BC34A"
+      }
+    },
+    {
+      "key": "hellgruen_a",
+      "label": {
+        "DE-DE": "Hellgrün (Akzent)",
+        "EN-US": "Light green (accent)"
+      },
+      "LIGHT": {
+        "HELL": "#CCFF90",
+        "DUNKEL": "#76FF03",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#76FF03",
+        "DUNKEL": "#64DD17",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "GLYPH": {
+        "LIGHT": "#4BA611",
+        "DARK": "#76FF03"
+      }
+    },
+    {
+      "key": "indigo",
+      "label": {
+        "DE-DE": "Indigo",
+        "EN-US": "Indigo"
+      },
+      "LIGHT": {
+        "HELL": "#C5CAE9",
+        "DUNKEL": "#3F51B5",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#303F9F",
+        "DUNKEL": "#1A237E",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#3F51B5",
+        "DARK": "#C5CAE9"
+      }
+    },
+    {
+      "key": "indigo_a",
+      "label": {
+        "DE-DE": "Indigo (Akzent)",
+        "EN-US": "Indigo (accent)"
+      },
+      "LIGHT": {
+        "HELL": "#8C9EFF",
+        "DUNKEL": "#3D5AFE",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "DARK": {
+        "HELL": "#3D5AFE",
+        "DUNKEL": "#304FFE",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#3D5AFE",
+        "DARK": "#3D5AFE"
+      }
+    },
+    {
+      "key": "kasse",
+      "label": {
+        "DE-DE": "Kasse (Grün)",
+        "EN-US": "Register (green)"
+      },
+      "LIGHT": {
+        "HELL": "#B9F6CA",
+        "DUNKEL": "#00C853",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#00E676",
+        "DUNKEL": "#00C853",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "GLYPH": {
+        "LIGHT": "#00AA47",
+        "DARK": "#00C853"
+      }
+    },
+    {
+      "key": "lila",
+      "label": {
+        "DE-DE": "Lila",
+        "EN-US": "Purple"
+      },
+      "LIGHT": {
+        "HELL": "#E1BEE7",
+        "DUNKEL": "#9C27B0",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#7B1FA2",
+        "DUNKEL": "#4A148C",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#9C27B0",
+        "DARK": "#E1BEE7"
+      }
+    },
+    {
+      "key": "lila_a",
+      "label": {
+        "DE-DE": "Lila (Akzent)",
+        "EN-US": "Purple (accent)"
+      },
+      "LIGHT": {
+        "HELL": "#EA80FC",
+        "DUNKEL": "#D500F9",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#D500F9",
+        "DUNKEL": "#AA00FF",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#D500F9",
+        "DARK": "#D500F9"
+      }
+    },
+    {
+      "key": "lime",
+      "label": {
+        "DE-DE": "Limette",
+        "EN-US": "Lime"
+      },
+      "LIGHT": {
+        "HELL": "#F0F4C3",
+        "DUNKEL": "#CDDC39",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#AFB42B",
+        "DUNKEL": "#827717",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#827717",
+        "DARK": "#CDDC39"
+      }
+    },
+    {
+      "key": "lime_a",
+      "label": {
+        "DE-DE": "Limette (Akzent)",
+        "EN-US": "Lime (accent)"
+      },
+      "LIGHT": {
+        "HELL": "#F4FF81",
+        "DUNKEL": "#C6FF00",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#C6FF00",
+        "DUNKEL": "#AEEA00",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "GLYPH": {
+        "LIGHT": "#719800",
+        "DARK": "#C6FF00"
+      }
+    },
+    {
+      "key": "orange",
+      "label": {
+        "DE-DE": "Orange",
+        "EN-US": "Orange"
+      },
+      "LIGHT": {
+        "HELL": "#FFE0B2",
+        "DUNKEL": "#FF9800",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#F57C00",
+        "DUNKEL": "#E65100",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#E65100",
+        "DARK": "#FF9800"
+      }
+    },
+    {
+      "key": "orange_a",
+      "label": {
+        "DE-DE": "Orange (Akzent)",
+        "EN-US": "Orange (accent)"
+      },
+      "LIGHT": {
+        "HELL": "#FFE0B2",
+        "DUNKEL": "#FF9100",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#FF9100",
+        "DUNKEL": "#FF6D00",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#F26800",
+        "DARK": "#FF9100"
+      }
+    },
+    {
+      "key": "pink",
+      "label": {
+        "DE-DE": "Pink",
+        "EN-US": "Pink"
+      },
+      "LIGHT": {
+        "HELL": "#F8BBD0",
+        "DUNKEL": "#E91E63",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#C2185B",
+        "DUNKEL": "#880E4F",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#E91E63",
+        "DARK": "#E91E63"
+      }
+    },
+    {
+      "key": "pink_a",
+      "label": {
+        "DE-DE": "Pink (Akzent)",
+        "EN-US": "Pink (accent)"
+      },
+      "LIGHT": {
+        "HELL": "#FF80AB",
+        "DUNKEL": "#F50057",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#F50057",
+        "DUNKEL": "#C51162",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#F50057",
+        "DARK": "#F50057"
+      }
+    },
+    {
+      "key": "rot",
+      "label": {
+        "DE-DE": "Rot",
+        "EN-US": "Red"
+      },
+      "LIGHT": {
+        "HELL": "#FFCDD2",
+        "DUNKEL": "#F44336",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#C62828",
+        "DUNKEL": "#8E0000",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#F44336",
+        "DARK": "#F44336"
+      }
+    },
+    {
+      "key": "rot_a",
+      "label": {
+        "DE-DE": "Rot (Akzent)",
+        "EN-US": "Red (accent)"
+      },
+      "LIGHT": {
+        "HELL": "#FF8A80",
+        "DUNKEL": "#FF1744",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#FF1744",
+        "DUNKEL": "#D50000",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#FF1744",
+        "DARK": "#FF1744"
+      }
+    },
+    {
+      "key": "system",
+      "label": {
+        "DE-DE": "System (Gelb)",
+        "EN-US": "System (yellow)"
+      },
+      "LIGHT": {
+        "HELL": "#FFFF00",
+        "DUNKEL": "#FFD600",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#FFEA00",
+        "DUNKEL": "#FFD600",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "GLYPH": {
+        "LIGHT": "#A68B00",
+        "DARK": "#FFD600"
+      }
+    },
+    {
+      "key": "teal",
+      "label": {
+        "DE-DE": "Blaugrün",
+        "EN-US": "Teal"
+      },
+      "LIGHT": {
+        "HELL": "#B2DFDB",
+        "DUNKEL": "#009688",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#00796B",
+        "DUNKEL": "#004D40",
+        "PDVM": "#FFFFFF",
+        "BUCH": "#F1F1F1"
+      },
+      "GLYPH": {
+        "LIGHT": "#009688",
+        "DARK": "#009688"
+      }
+    },
+    {
+      "key": "teal_a",
+      "label": {
+        "DE-DE": "Blaugrün (Akzent)",
+        "EN-US": "Teal (accent)"
+      },
+      "LIGHT": {
+        "HELL": "#A7FFEB",
+        "DUNKEL": "#1DE9B6",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "DARK": {
+        "HELL": "#1DE9B6",
+        "DUNKEL": "#00BFA5",
+        "PDVM": "#424242",
+        "BUCH": "#212121"
+      },
+      "GLYPH": {
+        "LIGHT": "#00A28C",
+        "DARK": "#1DE9B6"
+      }
+    }
+  ]
+}

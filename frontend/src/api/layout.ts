@@ -31,6 +31,8 @@ export interface ResolvedThemeResponse {
   /** Wirksame Layout-Varianten je Bereich (Strukturkatalog), z. B. { header: 'kompakt' } */
   layout?: Record<string, string>;
   layout_warnings?: string[];
+  /** Icon-Variante des Benutzers (auto = folgt dem Hell/Dunkel-Modus, siehe PDVM_ICONS_SPEC_V1) */
+  icon_mode?: 'auto' | 'light' | 'dark';
 }
 
 export type ThemeControlType = 'color' | 'css_length' | 'css_border' | 'font_family' | 'string' | 'dropdown';
@@ -158,6 +160,13 @@ export const layoutApi = {
   saveThemePreference: async (themeMode: ThemeMode): Promise<void> => {
     await apiClient.post('/layout/preferences/theme', null, {
       params: { theme_mode: themeMode }
+    });
+  },
+
+  /** Speichert die Icon-Variante (auto/light/dark) in der Systemsteuerung, wie die Theme-Präferenz */
+  saveIconPreference: async (iconMode: 'auto' | 'light' | 'dark'): Promise<void> => {
+    await apiClient.post('/layout/preferences/icon', null, {
+      params: { icon_mode: iconMode }
     });
   },
 

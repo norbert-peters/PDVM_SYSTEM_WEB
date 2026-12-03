@@ -8,7 +8,7 @@ from app.core.config import settings
 from app.core.database import DatabasePool
 from app.core.error_handlers import register_error_handlers
 from app.api import auth, tables, admin, mandanten, menu, gcs, layout, views, dialogs, releases, workflow_drafts
-from app.api import systemdaten, lookups, menu_editor, import_data, control_dict, frames, credentials, frame_actions, public_frames
+from app.api import systemdaten, lookups, menu_editor, import_data, control_dict, frames, credentials, frame_actions, public_frames, icons
 
 app = FastAPI(
     title="PDVM System API",
@@ -99,6 +99,7 @@ app.include_router(views.router, prefix="/api/views", tags=["Views"])
 app.include_router(dialogs.router, prefix="/api/dialogs", tags=["Dialogs"])
 app.include_router(frames.router, prefix="/api/frames", tags=["Frames"])
 app.include_router(public_frames.router, prefix="/api/public", tags=["Public"])
+app.include_router(icons.router, prefix="/api/icons", tags=["Icons"])
 app.include_router(credentials.router, prefix="/api/credentials", tags=["Credentials"])
 app.include_router(frame_actions.router, prefix="/api/frame-actions", tags=["FrameActions"])
 app.include_router(import_data.router, prefix="/api/import", tags=["ImportData"])

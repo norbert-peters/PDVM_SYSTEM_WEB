@@ -1,0 +1,35 @@
+/* PdvmIcon (docs/specs/PDVM_ICONS_SPEC_V1.md, Abschnitt 9): Struktur ohne Farbliterale; Farben kommen aus Daten (--icon-color-*) */
+.pdvm-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  vertical-align: middle;
+  line-height: 0;
+  box-sizing: border-box;
+}
+
+.pdvm-icon > svg,
+.pdvm-icon > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Einfarbige individuelle Icons: die Datei dient als Maske, gezeichnet wird in der Textfarbe */
+.pdvm-icon--mono {
+  background-color: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+/* Unbekannte Referenz: sichtbar, aber unauffaellig (Schluessel als Tooltip) */
+.pdvm-icon--missing {
+  border: 1px dashed currentColor;
+  border-radius: 3px;
+  opacity: 0.5;
+}

@@ -4,6 +4,7 @@ import { authAPI, publicAPI, type FrameRuntime, type FrameRuntimeField, type Log
 import { PdvmFrameForm } from './frames/PdvmFrameForm'
 import { uiText } from '../i18n/uiTexts'
 import { preferredLanguage } from '../i18n/uiLanguage'
+import { PdvmIcon } from './common/PdvmIcon'
 
 interface LoginProps {
   onLogin: (token: string, autoSelectMandantId?: string) => void
@@ -208,6 +209,9 @@ export default function Login({ onLogin }: LoginProps) {
   return (
     <div style={styles.container}>
       <div style={styles.card}>
+        <div style={styles.logo}>
+          <PdvmIcon icon="app:system" size={72} />
+        </div>
         <h1 style={styles.title}>{uiText('login.title')}</h1>
         <p style={styles.subtitle}>{uiText('login.subtitle')}</p>
 
@@ -267,6 +271,11 @@ const styles = {
     boxShadow: 'var(--shadow-md)',
     width: '100%',
     maxWidth: '400px',
+  },
+  logo: {
+    display: 'flex',
+    justifyContent: 'center',
+    marginBottom: '1rem',
   },
   title: {
     fontSize: '2rem',

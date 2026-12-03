@@ -52,7 +52,6 @@
   cursor: pointer;
   flex-shrink: 0;
   padding: var(--spacing-xs) var(--spacing-md);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--color-primary-500) 14%, transparent), transparent);
   border-radius: var(--border-radius-md);
 }
 
@@ -113,6 +112,7 @@
   display: flex;
   justify-content: center;
   align-items: center;
+  gap: var(--spacing-sm);
   min-width: 0;
 }
 

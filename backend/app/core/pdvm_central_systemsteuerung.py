@@ -796,6 +796,19 @@ class PdvmCentralSystemsteuerung:
         Für Kompatibilität mit bestehender Layout-API
         """
         self.systemsteuerung.set_value(gruppe, feld, wert, ab_zeit or self.stichtag)
+
+    async def delete_value(self, gruppe: str, feld: str) -> bool:
+        """Entfernt ein Feld (inkl. aller historischen Einträge) aus msy_systemsteuerung und speichert.
+
+        Returns:
+            True, wenn das Feld existierte und gelöscht wurde; sonst False (nichts gespeichert).
+        """
+        group_data = self.systemsteuerung.data.get(gruppe)
+        if not isinstance(group_data, dict) or feld not in group_data:
+            return False
+        self.systemsteuerung.delete_field(gruppe, feld)
+        await self.save_all_values()
+        return True
     
     def set_request_context(self, actor_ip: Optional[str] = None) -> None:
         """Setzt Request-Kontext (aktuell: Client-IP) für nachfolgende Saves."""
@@ -858,6 +871,11 @@ class PdvmCentralSystemsteuerung:
         default = self._raw_value(self.mandant, "CONFIG", "THEME_DEFAULT_MODE")
         return default if default in ("light", "dark") else "light"
 
+    def get_user_icon_mode(self) -> str:
+        """Gespeicherte Icon-Variante des Benutzers (ICON_MODE: auto = folgt THEME_MODE, light, dark), sonst 'auto'."""
+        stored = self._raw_value(self.systemsteuerung, str(self.user_guid), "ICON_MODE")
+        return stored if stored in ("auto", "light", "dark") else "auto"
+
     def resolve_active_theme(self, mode: Optional[str] = None) -> Dict[str, Any]:
         """Loest Paket, Mandanten-Overlay und Benutzer-Overlay zum aktiven Theme auf (siehe theme_service)."""
         mode = mode if mode in ("light", "dark") else self.get_user_theme_mode()
@@ -877,7 +895,7 @@ class PdvmCentralSystemsteuerung:
             mandant_overlay=self.layout_overlay,
             user_overlay=user_overlay if isinstance(user_overlay, dict) else None,
             user_edit_patterns=edit_patterns,
-        ) | self._resolve_layout_part()
+        ) | self._resolve_layout_part() | {"icon_mode": self.get_user_icon_mode()}
 
     def _resolve_layout_part(self) -> Dict[str, Any]:
         """Wirksame Layout-Varianten (Strukturkatalog); Warnungen werden an ``warnings`` angehaengt."""

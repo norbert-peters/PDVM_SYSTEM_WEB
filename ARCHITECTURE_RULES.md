@@ -171,6 +171,7 @@ Verbindliche Umwandlung:
 - Freigegebener Control-Typ `password_input` (2026-11-16): Passwort-Eingabe ohne Speicherung (Anmeldung), nur in Frames mit `ROOT.FRAME_TYPE = "public_form"`; `CONFIGS.input {name, autocomplete}` (auch fuer `string`) und `CONFIGS.password_input {reveal, min_length, confirm_with}`, siehe 2.15 und `PDVM_LOGIN_FRAME_SPEC_V1.md`.
 - Freigegebener Control-Typ `text_popup` und Konfiguration `CONFIGS.text` (`rows`, `expand`, `title`, `mono`, `html_preview`) fuer Langtexte (2026-11-14): Der Typ `text` erhaelt eine Vergroessern-Schaltflaeche, beide oeffnen dasselbe Textfenster, siehe PDVM_FRAME_INPUT_RENDERING_SPEC_V1.md Abschnitt 10.
 - Freigegebene Control-Typen `action` (Button) und `info` (Hinweis) mit `CONFIGS.action` (`id`, `placement`, `modes`, `confirm`, `params`, `visible_when`, `enabled_when`, `when_denied`) und `CONFIGS.info` (`text`, `value_path`, `format`, `severity`, `placement`, `modes`, `state`, `visible_when`) (2026-11-15), siehe 2.17.
+- Freigegebene Control-Typen `icon_picker`, `icon_color` und `icon_upload` (2026-12-03) mit `CONFIGS.icon_picker` (`kinds`: Liste aus `glyph`/`app`/`custom`) und `CONFIGS.icon_color` (`source`: `glyph` oder `scheme`): Referenz eines Icons, Schluessel eines Farbschemas bzw. Datei eines individuellen Icons (`FILE.DATA`), siehe `PDVM_ICONS_SPEC_V1.md` Abschnitt 11 und Regel 1.25.
 - Die kanonische Schreibweise im Muttercontrol ist **GROSSBUCHSTABEN**.
 - Eigenschaften, die in `sys_framedaten` (`daten.FIELDS.*`) oder `sys_viewdaten` (`daten.SYSTEM.*`) genutzt werden, duerfen nur dann als Control-Eigenschaft gelten, wenn sie im Muttercontrol aufgenommen und freigegeben wurden.
 - Neue Eigenschaften werden zuerst im Muttercontrol dokumentiert und erst danach in Runtime-/Migrationslogik verwendet.
@@ -444,6 +445,14 @@ Verbindliche Nicht-Fehlerfaelle:
 - Platzhalter `{{name}}` nur als Ersetzung; Variablen sind deklariert (`VARIABLES`, `REQUIRED_VARIABLES`) und werden beim Speichern geprüft. Gerenderte Texte mit Geheimnissen (OTP) werden nicht geloggt.
 - Sprache: Empfänger → `CONFIG.DEFAULT_LANGUAGE` des Mandanten (Dropdown im Mandanten-Frame, Quelle `Sprachen::sprache`) → `DEFAULT_LANGUAGE` der I18N-Policy (1.16).
 
+### 1.25 Icons (verbindlich seit 2026-12-02)
+**Regel:** Icons sind Daten in `sys_icons` (System-DB), nicht Quellcode. Spezifikation: `docs/specs/PDVM_ICONS_SPEC_V1.md`. Backend umgesetzt (Phase 2), Frontend-Darstellung (Phase 3), Picker, Farbauswahl, Upload-Control und Verwaltungsdialog (Phase 4); Zuordnung der Anwendungen (Phase 5, Anwendungs-Icon = App-Icon mit dem Anwendungsnamen in Kleinbuchstaben als Schlüssel, am Startmenü-Eintrag als `app:<key>`).
+
+- Referenz als ein String (`icon`): `Home`/`glyph:<Name>` (Lucide), `app:<key>`, `sys:<key>`; Glyphfarbe über `icon_color` (Schema-Schlüssel). Das Frontend rendert nur diese Referenzen; Optionslisten für Icons stehen nicht im Code (2.16).
+- Anlegen/Ändern von `sys_icons` nur mit Rolle `superadmin`, durchgesetzt in `icon_service.guard_write` über `central_write_service` (Session durchreichen). Der Guard bereinigt SVG (Allowlist), prüft PNG und setzt `HASH`.
+- App-Icons entstehen ausschließlich aus Master + Buchstabe + Farbschema (`icon_service.compose_app_svg`), unabhängig vom Theme-Paket; Hell/Dunkel über `ICON_MODE` (`auto` folgt `THEME_MODE`). Farbwerte stehen nur in Daten, nie als Literal in CSS/TSX (4.2).
+- Lesen der Icons (`/api/icons/manifest|bundle|file|app`) ist bewusst ohne Token; Icons dürfen daher nichts Vertrauliches enthalten. Auslieferung inhaltsadressiert und gecacht; kein Icon-Cache in der GCS, keine Listenabfrage über den View-Service.
+
 ---
 
 ## 2. Frontend Architektur (React)
@@ -699,6 +708,8 @@ Diese Tests prüfen Regeln automatisch; sie laufen aus `backend/` mit `..\.venv\
 | `backend/test_auth_hardening.py` | 2.15: einheitliche Anmeldefehler, Sperre nur für den Kontoinhaber sichtbar, IP-Begrenzung, „Passwort vergessen“ immer gleich, Token mit `pwc` eingeschränkt |
 | `backend/test_immutable_fields.py` | 2.15/1.10a: `IMMUTABLE` und `IMMUTABLE_AFTER` (Set-Once-Prüfung, bedingte Sperre, Durchsetzung im Schreibpfad, Weitergabe ins Runtime-Modell) |
 | `backend/test_credential_service.py`, `backend/test_send_email_config.py` | 2.15: Zugangsdaten nur verschlüsselt (`asy_credentials`), `.env` hat Vorrang, SMTP-Konfiguration wird frisch gelesen |
+| `backend/test_icons_data.py` | 1.25: Icon-Daten (Schemen, Glyphkatalog und Aliase, Zusammensetzen der App-Icons, Seed-Sätze, Strukturprüfung) |
+| `backend/test_icons.py` | 1.25: Icon-Dienst (SVG-/PNG-Prüfung, Stand und Bundle-Budget, Schreib-Guard nur `superadmin`, Gateway und Löschen, Cache-Invalidierung, öffentliche Endpunkte mit Headern/304/429/503, Upload) |
 | `backend/test_text_templates.py` | 1.24: Auswahl (aktiv → Mandant → System, nur freigegebene Sprachen), Freigabe-/Rollen-Guard, Platzhalter-Prüfung, Hash, Cache-Invalidierung, Session-Durchreichung im Dialog-Pfad |
 
 Werkzeuge zur Prüfung der Daten: `backend/tools/audit_system_data.py` (Systemdaten gegen diese Regeln) und `backend/tools/seed_base_records.py --check` (Basissätze 000/555/666), siehe [backend/tools/README.md](./backend/tools/README.md).

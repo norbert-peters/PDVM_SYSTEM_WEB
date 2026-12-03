@@ -12,6 +12,8 @@ export interface MenuItem {
   type: 'BUTTON' | 'SUBMENU' | 'SEPARATOR' | 'SPACER';
   label: string;
   icon: string | null;
+  /** Farbschema (Schluessel) fuer Glyphen, siehe PDVM_ICONS_SPEC_V1 */
+  icon_color?: string | null;
   tooltip: string | null;
   enabled: boolean;
   visible: boolean;

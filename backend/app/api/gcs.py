@@ -116,12 +116,15 @@ async def delete_gcs_value(
     gcs = Depends(get_gcs_instance)
 ):
     """
-    Löscht einen GCS-Wert
-    
+    Löscht einen GCS-Wert aus msy_systemsteuerung und speichert
+
     Verwendet PdvmCentralSystemsteuerung für einheitlichen Zugriff
     """
-    # delete_value entfernt Feld aus Gruppe
-    await gcs.delete_value(gruppe, feld)
+    if not await gcs.delete_value(gruppe, feld):
+        raise HTTPException(
+            status_code=404,
+            detail=f"GCS-Wert nicht gefunden: {gruppe}.{feld}"
+        )
     
     return {
         "success": True,

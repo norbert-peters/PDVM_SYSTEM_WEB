@@ -155,6 +155,10 @@ class PdvmDatabase:
             from app.core.text_template_service import invalidate_text_template_cache
 
             invalidate_text_template_cache()
+        if table == "sys_icons":
+            from app.core.icon_service import invalidate_icon_cache
+
+            invalidate_icon_cache()
     _GUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
     @staticmethod

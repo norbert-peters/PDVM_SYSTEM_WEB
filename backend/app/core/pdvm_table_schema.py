@@ -47,7 +47,8 @@ PDVM_SYSTEM_TABLES = [
     'sys_systemdaten',
     'sys_feld_aenderungshistorie',
     'sys_control_dict',
-    'sys_textvorlagen'
+    'sys_textvorlagen',
+    'sys_icons'
 ]
 
 

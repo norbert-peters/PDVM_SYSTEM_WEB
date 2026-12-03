@@ -1,0 +1,349 @@
+# Kuratierter Lucide-Katalog fuer sys_icons (KIND=glyph), Quelle fuer tools/icons_build_assets_v1.py.
+# Spezifikation: docs/specs/PDVM_ICONS_SPEC_V1.md Abschnitt 4.1.
+# Zeile: lucide-id | kategorie | Bezeichnung DE | Bezeichnung EN | Tags DE (kommagetrennt)
+# lucide-id ist der Dateiname in lucide (kebab-case); der Schluessel in sys_icons ist die PascalCase-Form (Save, LayoutDashboard).
+# Alte Namen (Aliase wie Home, Edit, AlertTriangle) loest das Werkzeug automatisch auf.
+# Kategorien: aktion, navigation, datei, benutzer, daten, kommunikation, geschaeft, zeit, status, system, ansicht, ort, medien, allgemein
+
+# --- aktion ---
+plus | aktion | Hinzufügen | Add | neu, anlegen
+minus | aktion | Entfernen | Remove | abziehen, weniger
+square-pen | aktion | Bearbeiten | Edit | ändern, stift, editieren
+pencil | aktion | Stift | Pencil | schreiben, ändern
+save | aktion | Speichern | Save | sichern, diskette
+trash-2 | aktion | Löschen | Delete | papierkorb, entfernen
+copy | aktion | Kopieren | Copy | duplizieren
+clipboard | aktion | Zwischenablage | Clipboard | einfügen
+clipboard-check | aktion | Zwischenablage geprüft | Clipboard check | aufgabe, erledigt
+scissors | aktion | Ausschneiden | Cut | schere, schneiden
+undo-2 | aktion | Rückgängig | Undo | zurücknehmen
+redo-2 | aktion | Wiederholen | Redo | wiederherstellen
+refresh-ccw | aktion | Aktualisieren | Refresh | neu laden, erneuern
+rotate-ccw | aktion | Zurücksetzen | Reset | verwerfen, zurück
+search | aktion | Suche | Search | finden, lupe
+filter | aktion | Filter | Filter | filtern, trichter
+arrow-up-down | aktion | Sortieren | Sort | reihenfolge, ordnen
+download | aktion | Download | Download | herunterladen
+upload | aktion | Upload | Upload | hochladen
+share-2 | aktion | Teilen | Share | weitergeben
+send | aktion | Senden | Send | absenden, versenden
+printer | aktion | Drucker | Printer | drucken
+play | aktion | Start | Play | starten, abspielen
+circle-stop | aktion | Stopp | Stop | anhalten, beenden
+pause | aktion | Pause | Pause | anhalten
+power | aktion | Ein/Aus | Power | ein, aus, herunterfahren
+log-in | aktion | Anmelden | Log in | login
+log-out | aktion | Abmelden | Log out | logout
+check | aktion | OK | Check | bestätigen, haken
+x | aktion | Schließen | Close | abbrechen, kreuz
+eye | aktion | Anzeigen | View | ansehen, sichtbar
+eye-off | aktion | Ausblenden | Hide | unsichtbar, verbergen
+link | aktion | Verknüpfen | Link | verbinden, verknüpfung
+unlink | aktion | Verknüpfung lösen | Unlink | trennen
+external-link | aktion | Extern öffnen | Open external | neues fenster
+maximize-2 | aktion | Maximieren | Maximize | vergrößern, vollbild
+minimize-2 | aktion | Minimieren | Minimize | verkleinern
+zoom-in | aktion | Vergrößern | Zoom in | lupe
+zoom-out | aktion | Verkleinern | Zoom out | lupe
+wand-sparkles | aktion | Assistent | Wizard | zauberstab, automatisch
+pin | aktion | Anheften | Pin | merken, fixieren
+archive | aktion | Archivieren | Archive | ablegen
+ellipsis | aktion | Mehr | More | weitere, menü
+ellipsis-vertical | aktion | Mehr (vertikal) | More vertical | weitere, menü
+
+# --- navigation ---
+house | navigation | Start | Home | startseite, haus
+menu | navigation | Menü | Menu | hamburger
+chevron-right | navigation | Weiter | Next | rechts
+chevron-left | navigation | Zurück | Previous | links
+chevron-up | navigation | Hoch | Up | oben
+chevron-down | navigation | Runter | Down | unten
+arrow-right | navigation | Pfeil rechts | Arrow right | weiter
+arrow-left | navigation | Pfeil links | Arrow left | zurück
+arrow-up | navigation | Pfeil hoch | Arrow up | nach oben
+arrow-down | navigation | Pfeil runter | Arrow down | nach unten
+arrow-left-right | navigation | Tauschen | Swap | austausch, wechseln
+panel-left | navigation | Seitenleiste | Sidebar | navigation, links
+panel-left-close | navigation | Seitenleiste schließen | Close sidebar | einklappen
+panel-left-open | navigation | Seitenleiste öffnen | Open sidebar | ausklappen
+layout-dashboard | navigation | Dashboard | Dashboard | übersicht, kacheln
+map | navigation | Karte | Map | landkarte
+map-pin | navigation | Standort | Location | ort, markierung
+compass | navigation | Kompass | Compass | richtung
+route | navigation | Route | Route | weg, strecke
+
+# --- datei ---
+file | datei | Datei | File | dokument
+file-text | datei | Dokument | Document | text, datei
+file-plus | datei | Neue Datei | New file | anlegen
+file-check | datei | Datei geprüft | File check | erledigt
+file-spreadsheet | datei | Tabellendatei | Spreadsheet | excel, tabelle
+file-pen | datei | Datei bearbeiten | Edit file | ändern
+file-search | datei | Datei suchen | Find file | finden
+file-lock | datei | Datei gesperrt | Locked file | geschützt
+file-archive | datei | Archivdatei | Archive file | zip
+file-json | datei | JSON-Datei | JSON file | daten
+file-code | datei | Code-Datei | Code file | quelltext
+file-image | datei | Bilddatei | Image file | foto, grafik
+file-down | datei | Datei laden | Download file | herunterladen
+files | datei | Mehrere Dateien | Files | dokumente
+folder | datei | Ordner | Folder | verzeichnis
+folder-open | datei | Ordner geöffnet | Open folder | verzeichnis
+folder-plus | datei | Neuer Ordner | New folder | anlegen
+folder-tree | datei | Ordnerstruktur | Folder tree | baum, hierarchie
+folder-archive | datei | Archivordner | Archive folder | ablage
+book-open | datei | Buch | Book | handbuch, lesen
+book | datei | Buch (geschlossen) | Closed book | handbuch
+notebook | datei | Notizbuch | Notebook | notizen
+sticky-note | datei | Notiz | Note | zettel
+newspaper | datei | Nachrichten | News | zeitung
+scroll-text | datei | Protokoll | Log | verlauf, bericht
+paperclip | datei | Anhang | Attachment | büroklammer
+image | datei | Bild | Image | foto, grafik
+receipt | datei | Beleg | Receipt | quittung, bon
+
+# --- benutzer ---
+user | benutzer | Benutzer | User | person
+users | benutzer | Benutzergruppe | Users | gruppe, personen
+user-plus | benutzer | Benutzer hinzufügen | Add user | neu, anlegen
+user-check | benutzer | Benutzer geprüft | User check | bestätigt
+user-cog | benutzer | Benutzerverwaltung | User settings | einstellungen
+contact | benutzer | Kontakt | Contact | adressbuch
+shield | benutzer | Sicherheit | Shield | schutz
+shield-check | benutzer | Geschützt | Protected | sicher
+shield-alert | benutzer | Sicherheitswarnung | Security alert | gefahr
+lock | benutzer | Schloss | Lock | gesperrt, zu
+lock-open | benutzer | Entsperrt | Unlocked | offen
+key | benutzer | Schlüssel | Key | zugang
+key-round | benutzer | Schlüssel (rund) | Round key | zugang
+fingerprint | benutzer | Fingerabdruck | Fingerprint | identität
+id-card | benutzer | Ausweis | ID card | identität
+badge-check | benutzer | Bestätigt | Verified | geprüft
+crown | benutzer | Superadmin | Crown | krone, administrator
+handshake | benutzer | Partner | Handshake | zusammenarbeit
+
+# --- daten ---
+database | daten | Datenbank | Database | speicher
+database-backup | daten | Datenbank-Sicherung | Database backup | backup
+table | daten | Tabelle | Table | raster
+sheet | daten | Tabellenblatt | Sheet | excel
+list | daten | Liste | List | aufzählung
+list-checks | daten | Checkliste | Checklist | aufgaben, erledigt
+list-tree | daten | Baumliste | Tree list | hierarchie
+list-filter | daten | Gefilterte Liste | Filtered list | filter
+columns-3 | daten | Spalten | Columns | felder
+rows-3 | daten | Zeilen | Rows | zeile
+layers | daten | Ebenen | Layers | schichten
+server | daten | Server | Server | rechner
+hard-drive | daten | Festplatte | Hard drive | laufwerk
+cloud | daten | Cloud | Cloud | wolke
+cloud-upload | daten | Cloud-Upload | Cloud upload | hochladen
+cloud-download | daten | Cloud-Download | Cloud download | herunterladen
+code | daten | Code | Code | programmierung
+braces | daten | Geschweifte Klammern | Braces | json
+binary | daten | Binär | Binary | bits
+hash | daten | Raute | Hash | nummer
+variable | daten | Variable | Variable | platzhalter
+terminal | daten | Terminal | Terminal | konsole
+git-branch | daten | Verzweigung | Branch | version
+git-merge | daten | Zusammenführen | Merge | version
+network | daten | Netzwerk | Network | verbund
+workflow | daten | Workflow | Workflow | ablauf, prozess
+blocks | daten | Bausteine | Blocks | module
+boxes | daten | Module | Boxes | bausteine
+component | daten | Komponente | Component | baustein
+puzzle | daten | Erweiterung | Puzzle | plugin
+chart-bar | daten | Balkendiagramm | Bar chart | statistik, auswertung
+chart-line | daten | Liniendiagramm | Line chart | verlauf, statistik
+chart-pie | daten | Kreisdiagramm | Pie chart | anteile, statistik
+activity | daten | Aktivität | Activity | puls, verlauf
+gauge | daten | Messgerät | Gauge | tacho, kennzahl
+trending-up | daten | Trend aufwärts | Trending up | wachstum
+trending-down | daten | Trend abwärts | Trending down | rückgang
+sigma | daten | Summe | Sum | summieren
+percent | daten | Prozent | Percent | anteil
+calculator | daten | Rechner | Calculator | rechnen
+
+# --- kommunikation ---
+mail | kommunikation | Mail | Mail | brief, e-mail
+mail-open | kommunikation | Mail geöffnet | Open mail | gelesen
+inbox | kommunikation | Posteingang | Inbox | eingang
+phone | kommunikation | Telefon | Phone | anruf
+smartphone | kommunikation | Smartphone | Smartphone | handy, mobil
+message-square | kommunikation | Nachricht | Message | chat
+messages-square | kommunikation | Unterhaltung | Conversation | chat, dialog
+bell | kommunikation | Benachrichtigung | Notification | glocke
+bell-ring | kommunikation | Alarm | Alert | glocke, klingeln
+bell-off | kommunikation | Stumm | Muted | glocke, aus
+megaphone | kommunikation | Ankündigung | Announcement | mitteilung
+globe | kommunikation | Web | Globe | internet, welt
+at-sign | kommunikation | At-Zeichen | At sign | e-mail
+video | kommunikation | Video | Video | film, konferenz
+headset | kommunikation | Support | Headset | hotline, service
+languages | kommunikation | Sprachen | Languages | übersetzung
+qr-code | kommunikation | QR-Code | QR code | scannen
+wifi | kommunikation | WLAN | Wi-Fi | funk, netz
+
+# --- geschaeft ---
+euro | geschaeft | Euro | Euro | währung, geld
+dollar-sign | geschaeft | Dollar | Dollar | währung, geld
+coins | geschaeft | Münzen | Coins | geld, kasse
+banknote | geschaeft | Geldschein | Banknote | geld, bargeld
+wallet | geschaeft | Geldbörse | Wallet | geld
+credit-card | geschaeft | Kreditkarte | Credit card | zahlung, karte
+landmark | geschaeft | Bank | Bank | finanzinstitut
+piggy-bank | geschaeft | Sparschwein | Piggy bank | sparen
+hand-coins | geschaeft | Zahlung | Payment | geld, bezahlen
+badge-percent | geschaeft | Rabatt | Discount | prozent, aktion
+scale | geschaeft | Waage | Scale | recht, abgleich
+store | geschaeft | Geschäft | Store | laden, filiale
+shopping-cart | geschaeft | Warenkorb | Shopping cart | einkauf
+shopping-bag | geschaeft | Einkaufstasche | Shopping bag | einkauf
+tag | geschaeft | Preisschild | Tag | etikett, kennzeichen
+tags | geschaeft | Preisschilder | Tags | etiketten
+ticket | geschaeft | Gutschein | Ticket | karte, coupon
+gift | geschaeft | Geschenk | Gift | präsent
+barcode | geschaeft | Barcode | Barcode | strichcode
+scan-barcode | geschaeft | Barcode scannen | Scan barcode | strichcode, scanner
+package | geschaeft | Paket | Package | ware, artikel
+package-check | geschaeft | Paket geprüft | Package check | wareneingang
+package-plus | geschaeft | Paket hinzufügen | Add package | neue ware
+package-open | geschaeft | Paket geöffnet | Open package | auspacken
+truck | geschaeft | Lieferung | Truck | lkw, transport
+warehouse | geschaeft | Lager | Warehouse | lagerhaus, bestand
+container | geschaeft | Container | Container | fracht
+factory | geschaeft | Fabrik | Factory | produktion, fertigung
+building | geschaeft | Gebäude | Building | haus
+building-2 | geschaeft | Unternehmen | Company | firma, gebäude
+briefcase | geschaeft | Aktentasche | Briefcase | geschäft, beruf
+
+# --- zeit ---
+calendar | zeit | Kalender | Calendar | datum
+calendar-days | zeit | Kalender (Tage) | Calendar days | datum, termine
+calendar-check | zeit | Termin bestätigt | Calendar check | erledigt
+calendar-plus | zeit | Termin hinzufügen | Add event | neu
+calendar-clock | zeit | Termin mit Uhrzeit | Scheduled | planung
+calendar-range | zeit | Zeitraum | Date range | von bis
+calendar-x | zeit | Termin abgesagt | Calendar cancelled | abbruch
+clock | zeit | Uhr | Clock | zeit, uhrzeit
+timer | zeit | Timer | Timer | stoppuhr
+hourglass | zeit | Sanduhr | Hourglass | warten
+history | zeit | Verlauf | History | historie, protokoll
+alarm-clock | zeit | Wecker | Alarm clock | erinnerung
+
+# --- status ---
+info | status | Info | Info | information, hinweis
+circle-help | status | Hilfe | Help | frage, fragezeichen
+triangle-alert | status | Warnung | Warning | achtung, gefahr
+circle-alert | status | Hinweis | Alert | ausrufezeichen
+circle-check | status | Erfolg | Success | ok, haken
+circle-x | status | Fehler | Error | kreuz
+octagon-alert | status | Stopp-Warnung | Stop alert | achtung
+ban | status | Verboten | Ban | gesperrt, nicht erlaubt
+flag | status | Flagge | Flag | markierung
+star | status | Favorit | Star | stern, merken
+heart | status | Herz | Heart | beliebt
+bookmark | status | Lesezeichen | Bookmark | merken
+thumbs-up | status | Daumen hoch | Thumbs up | gut, zustimmung
+thumbs-down | status | Daumen runter | Thumbs down | schlecht, ablehnung
+zap | status | Blitz | Lightning | schnell, energie
+flame | status | Flamme | Flame | heiß, feuer
+sparkles | status | Neu | Sparkles | glanz, besonders
+lightbulb | status | Idee | Lightbulb | glühbirne, tipp
+bug | status | Programmfehler | Bug | käfer, fehler
+loader | status | Wird geladen | Loading | warten, laden
+check-check | status | Doppelt geprüft | Double check | gelesen, erledigt
+circle-dot | status | Aktiv | Active | punkt, markiert
+circle | status | Kreis | Circle | rund
+siren | status | Sirene | Siren | alarm
+
+# --- system ---
+settings | system | Einstellungen | Settings | zahnrad, konfiguration
+settings-2 | system | Einstellungen (Regler) | Settings sliders | konfiguration
+sliders-horizontal | system | Regler | Sliders | konfiguration, einstellen
+wrench | system | Werkzeug | Wrench | schraubenschlüssel, wartung
+hammer | system | Hammer | Hammer | werkzeug
+palette | system | Farbpalette | Palette | design, theme, farben
+paintbrush | system | Pinsel | Paintbrush | malen, design
+sun | system | Hell | Sun | tag, heller modus
+moon | system | Dunkel | Moon | nacht, dunkler modus
+sun-moon | system | Hell/Dunkel | Light/dark | modus, theme
+monitor | system | Bildschirm | Monitor | anzeige, computer
+laptop | system | Laptop | Laptop | computer, notebook
+cpu | system | Prozessor | CPU | rechenleistung
+plug | system | Stecker | Plug | verbindung, anschluss
+scan | system | Scannen | Scan | erfassen
+accessibility | system | Barrierefreiheit | Accessibility | zugänglichkeit
+test-tube | system | Test | Test tube | prüfen
+flask-conical | system | Labor | Lab | experiment
+rocket | system | Veröffentlichung | Rocket | release, start
+webhook | system | Webhook | Webhook | schnittstelle
+clipboard-list | system | Aufgabenliste | Task list | to-do
+list-todo | system | Aufgaben | To-do | offen, erledigen
+git-compare | system | Vergleich | Compare | abgleich, unterschiede
+diff | system | Unterschiede | Diff | änderungen
+toggle-left | system | Schalter aus | Toggle off | umschalten
+toggle-right | system | Schalter ein | Toggle on | umschalten
+bot | system | Automatik | Bot | roboter, automatisch
+
+# --- ansicht ---
+layout-grid | ansicht | Kacheln | Grid | raster
+grid-2x2 | ansicht | Kacheln (2×2) | Grid 2x2 | raster
+layout-list | ansicht | Listenansicht | List layout | liste
+layout-template | ansicht | Vorlage | Template | layout
+panel-top | ansicht | Kopfbereich | Header panel | kopfzeile
+panel-right | ansicht | Seitenleiste rechts | Right panel | rechts
+maximize | ansicht | Vollbild | Fullscreen | vergrößern
+minimize | ansicht | Vollbild beenden | Exit fullscreen | verkleinern
+expand | ansicht | Aufklappen | Expand | ausklappen
+shrink | ansicht | Zuklappen | Shrink | einklappen
+chevrons-up-down | ansicht | Auf-/Zuklappen | Expand collapse | umschalten
+type | ansicht | Text | Type | schrift
+bold | ansicht | Fett | Bold | schrift
+italic | ansicht | Kursiv | Italic | schrift
+underline | ansicht | Unterstrichen | Underline | schrift
+list-ordered | ansicht | Nummerierte Liste | Ordered list | reihenfolge
+heading | ansicht | Überschrift | Heading | titel
+quote | ansicht | Zitat | Quote | anführungszeichen
+text-cursor-input | ansicht | Eingabefeld | Input field | formular
+square-check | ansicht | Kontrollkästchen | Checkbox | auswahl
+table-properties | ansicht | Tabelleneigenschaften | Table properties | spalten
+
+# --- ort ---
+plane | ort | Flug | Plane | flugzeug, reise
+car | ort | Auto | Car | fahrzeug, pkw
+bus | ort | Bus | Bus | fahrzeug, nahverkehr
+train-front | ort | Zug | Train | bahn
+bike | ort | Fahrrad | Bike | rad
+ship | ort | Schiff | Ship | fracht, see
+fuel | ort | Tanken | Fuel | kraftstoff
+hotel | ort | Hotel | Hotel | übernachtung
+school | ort | Schule | School | bildung
+hospital | ort | Krankenhaus | Hospital | klinik, gesundheit
+utensils | ort | Gastronomie | Utensils | essen, restaurant
+coffee | ort | Kaffee | Coffee | pause, café
+
+# --- medien ---
+camera | medien | Kamera | Camera | foto
+music | medien | Musik | Music | audio
+mic | medien | Mikrofon | Microphone | aufnahme
+volume-2 | medien | Lautstärke | Volume | ton
+volume-x | medien | Stumm | Mute | ton aus
+headphones | medien | Kopfhörer | Headphones | audio
+film | medien | Film | Film | video
+presentation | medien | Präsentation | Presentation | folien, vortrag
+
+# --- allgemein ---
+leaf | allgemein | Umwelt | Leaf | blatt, nachhaltig
+recycle | allgemein | Recycling | Recycle | wiederverwerten
+thermometer | allgemein | Temperatur | Thermometer | wärme, kälte
+droplet | allgemein | Tropfen | Droplet | wasser, flüssigkeit
+sprout | allgemein | Wachstum | Sprout | pflanze, neu
+award | allgemein | Auszeichnung | Award | preis, abzeichen
+trophy | allgemein | Pokal | Trophy | sieg, preis
+target | allgemein | Ziel | Target | zielscheibe
+anchor | allgemein | Anker | Anchor | fest
+graduation-cap | allgemein | Ausbildung | Graduation cap | schulung, training
+stethoscope | allgemein | Gesundheit | Health | arzt, medizin
+heart-pulse | allgemein | Puls | Heart pulse | gesundheit
+gavel | allgemein | Recht | Gavel | gesetz, richter

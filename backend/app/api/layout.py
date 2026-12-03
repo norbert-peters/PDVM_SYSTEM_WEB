@@ -99,6 +99,27 @@ async def get_theme_preference(
     return {"theme_mode": gcs.get_user_theme_mode()}
 
 
+_ICON_MODES = ("auto", "light", "dark")
+
+
+@router.post("/preferences/icon")
+async def save_icon_preference(
+    icon_mode: str,
+    current_user: dict = Depends(get_current_user),
+    gcs=Depends(get_gcs_instance),
+):
+    """Speichert die Icon-Variante des Benutzers (ICON_MODE: auto/light/dark) wie THEME_MODE in msy_systemsteuerung."""
+    if icon_mode not in _ICON_MODES:
+        raise HTTPException(status_code=400, detail="icon_mode muss 'auto', 'light' oder 'dark' sein")
+    try:
+        gcs.systemsteuerung.set_value(str(gcs.user_guid), "ICON_MODE", icon_mode, gcs.stichtag)
+        await gcs.save_all_values()
+        return {"success": True, "icon_mode": icon_mode}
+    except Exception as e:
+        logger.error(f"Fehler beim Speichern der Icon-Praeferenz: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 # --- Theme-Editor (P4) ---
 
 

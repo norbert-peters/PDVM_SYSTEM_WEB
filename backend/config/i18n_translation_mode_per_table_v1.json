@@ -10,9 +10,16 @@
     "sys_dropdowndaten",
     "sys_beschreibungen",
     "sys_textvorlagen",
-    "msy_textvorlagen"
+    "msy_textvorlagen",
+    "sys_icons"
   ],
   "assignments": {
+    "sys_icons": {
+      "mode": "MANUAL",
+      "decision_locked": true,
+      "review_rule": "Bezeichnungen und Tags der Icons (DE-DE, EN-US) werden manuell gepflegt; Seeds sind freigegeben (APPROVED_BY=system), Aenderungen nur durch superadmin.",
+      "review_required": true
+    },
     "sys_textvorlagen": {
       "mode": "MANUAL",
       "decision_locked": false,

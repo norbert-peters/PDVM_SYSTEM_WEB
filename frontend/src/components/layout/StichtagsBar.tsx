@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { PdvmDateTimePicker, nowLocalIso } from '../common/PdvmDateTimePicker';
+import { PdvmIcon } from '../common/PdvmIcon';
 import { gcsAPI } from '../../api/client';
 
 interface StichtagsBarProps {
   heading: string;
+  /** Icon-Referenz der Anwendung (z. B. `app:administration`), nur gesetzt wenn es existiert */
+  headingIcon?: string;
 }
 
-export const StichtagsBar: React.FC<StichtagsBarProps> = ({ heading }) => {
+export const StichtagsBar: React.FC<StichtagsBarProps> = ({ heading, headingIcon }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,6 +70,7 @@ export const StichtagsBar: React.FC<StichtagsBarProps> = ({ heading }) => {
       </div>
 
       <div className="stichtags-bar-center">
+        {headingIcon ? <PdvmIcon icon={headingIcon} size={24} /> : null}
         <span className="stichtags-bar-heading">{heading}</span>
       </div>
 

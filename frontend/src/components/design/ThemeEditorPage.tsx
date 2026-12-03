@@ -23,6 +23,7 @@ import {
   type UserThemeSettings,
 } from '../../api/layout'
 import { useTheme } from '../../hooks/useTheme'
+import { useIcons } from '../../contexts/IconContext'
 import { refMatchesPattern } from '../../utils/themeTokens'
 import { evaluatePairs, effectiveTokenValue, type PairEvaluation } from '../../utils/themeContrastPairs'
 import { applyLayoutAttributes } from '../../utils/layoutAttributes'
@@ -87,6 +88,7 @@ function toOptions(values: string[] | undefined) {
 
 export default function ThemeEditorPage() {
   const { reloadTheme, currentTheme } = useTheme()
+  const { iconMode, setIconMode } = useIcons()
   const [scope, setScope] = useState<ThemeScope>('user')
   const [state, setState] = useState<ThemeEditorState | null>(null)
   const [catalog, setCatalog] = useState<ThemeCatalogResponse | null>(null)
@@ -430,6 +432,20 @@ export default function ThemeEditorPage() {
                 disabled={!saveable}
                 onChange={(v) => { setSaved(false); setSettings((s) => ({ ...s, [scope === 'user' ? 'variant_dark' : 'theme_dark']: v })) }}
               />
+              {scope === 'user' ? (
+                <PdvmInputControl
+                  label="App-Icons"
+                  type="dropdown"
+                  value={iconMode}
+                  options={[
+                    { value: 'auto', label: 'Automatisch (wie das Design)' },
+                    { value: 'light', label: 'Hell' },
+                    { value: 'dark', label: 'Dunkel' },
+                  ]}
+                  helpEnabled={false}
+                  onChange={(v) => { if (v === 'auto' || v === 'light' || v === 'dark') setIconMode(v) }}
+                />
+              ) : null}
               {scope === 'mandant' ? (
                 <>
                   <PdvmInputControl

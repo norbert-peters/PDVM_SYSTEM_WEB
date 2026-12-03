@@ -267,7 +267,7 @@ Für V2 ist folgende Block-Zuordnung vorgesehen, damit Theme-Sets das Menü kons
 | **`block_menu_icon`** | Icon-Farbe/Größe | `.menu-icon` | `color`, `size` | `currentColor` / `16px` |
 
 ### Hinweis Icon-Farbe
-Icons werden als SVGs gerendert und nutzen `currentColor`. Dadurch folgt die Farbe der Textfarbe des Buttons.
+Menü-Icons werden von `PdvmIcon` gerendert (siehe `PDVM_ICONS_SPEC_V1.md`). Glyphen sind SVGs mit `currentColor` und folgen damit der Textfarbe des Buttons; ein Menüeintrag kann über `icon_color` eine Palettenfarbe wählen (`--icon-color-<schema>`, Werte aus den Daten, hell/dunkel nach `ICON_MODE`). Die Größe ist der Parameter `size` des Aufrufers; `--block-menu-icon-*`-Variablen gibt es im Token-Schema nicht.
 
 ---
 

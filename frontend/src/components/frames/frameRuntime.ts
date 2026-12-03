@@ -75,7 +75,7 @@ function readPathValue(data: DataObject | null | undefined, path: string): unkno
 export const IMMUTABLE_LOCK_HINT = 'Nach der Anlage unveränderlich'
 
 /** Typen, die der Renderer ohne weitere Quellen (Lookup-Tabellen, Element-Frames) darstellen kann; `dropdown` mit vom Backend gelieferten Optionen. */
-export const SIMPLE_FIELD_TYPES = new Set(['string', 'text', 'text_popup', 'number', 'true_false', 'password', 'password_input', 'dropdown'])
+export const SIMPLE_FIELD_TYPES = new Set(['string', 'text', 'text_popup', 'number', 'true_false', 'password', 'password_input', 'dropdown', 'icon_picker', 'icon_color', 'icon_upload'])
 
 export function unsupportedTypeMessage(field: FrameRuntimeField): string | null {
   if (field.source_path.toLowerCase() !== 'root') {

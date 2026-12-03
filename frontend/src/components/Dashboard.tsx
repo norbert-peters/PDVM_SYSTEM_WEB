@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { apiClient } from '../api/client'
+import { PdvmIcon } from './common/PdvmIcon'
 import './Dashboard.css'
 
 interface DashboardProps {
@@ -13,6 +14,7 @@ interface MenuItem {
   id: string
   label: string
   icon?: string
+  iconColor?: string
   table?: string
   action?: string
   type?: string
@@ -50,15 +52,7 @@ export default function Dashboard({ onLogout, mandantId }: DashboardProps) {
       const verticalItems: MenuItem[] = []
       const grundItems: MenuItem[] = []
       
-      // Icon-Mapping für verschiedene Bereiche
-      const iconMap: Record<string, string> = {
-        'PERSONALWESEN': '👥',
-        'FINANZWESEN': '💰',
-        'BENUTZERDATEN': '👤',
-        'ADMINISTRATION': '⚙️',
-        'TESTBEREICH': '🧪'
-      }
-      
+      // Menüeinträge tragen ihr Icon als Referenz (siehe PDVM_ICONS_SPEC_V1); ohne Angabe ein Ordner- bzw. Dokument-Icon
       // VERTIKAL-Menü extrahieren (Hierarchische Navigation)
       if (menuData.menu_data?.VERTIKAL) {
         console.log('🔍 VERTIKAL-Menü Daten:', menuData.menu_data.VERTIKAL)
@@ -70,7 +64,8 @@ export default function Dashboard({ onLogout, mandantId }: DashboardProps) {
             verticalItems.push({
               id: key,
               label: value.label,
-              icon: iconMap[appName] || (value.type === 'SUBMENU' ? '📁' : '📄'),
+              icon: value.icon || (value.type === 'SUBMENU' ? 'Folder' : 'FileText'),
+              iconColor: value.icon_color,
               action: value.command?.handler,
               table: appName,
               type: value.type
@@ -181,7 +176,7 @@ export default function Dashboard({ onLogout, mandantId }: DashboardProps) {
                 to={item.table ? `/app/${item.table}` : '#'}
                 className="dashboard-nav-link"
               >
-                <span className="dashboard-nav-icon">{item.icon}</span>
+                <span className="dashboard-nav-icon"><PdvmIcon icon={item.icon} size={18} color={item.iconColor} /></span>
                 {item.label}
               </Link>
             ))}

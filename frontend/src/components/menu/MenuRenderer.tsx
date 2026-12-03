@@ -139,7 +139,7 @@ export const MenuRenderer: React.FC<MenuRendererProps> = ({
             disabled={!item.enabled}
             title={item.tooltip || undefined}
           >
-            {renderMenuIcon((item as any)?.icon ?? (item as any)?.ICON ?? (item as any)?.Icon)}
+            {renderMenuIcon((item as any)?.icon ?? (item as any)?.ICON ?? (item as any)?.Icon, 16, (item as any)?.icon_color)}
             <span className="menu-label">{item.label}</span>
             {hasChildren && <span className="submenu-arrow">{orientation === 'horizontal' ? '▼' : '▶'}</span>}
           </button>
@@ -168,7 +168,7 @@ export const MenuRenderer: React.FC<MenuRendererProps> = ({
           disabled={!item.enabled}
           title={item.tooltip || undefined}
         >
-          {renderMenuIcon((item as any)?.icon ?? (item as any)?.ICON ?? (item as any)?.Icon)}
+          {renderMenuIcon((item as any)?.icon ?? (item as any)?.ICON ?? (item as any)?.Icon, 16, (item as any)?.icon_color)}
           <span className="menu-label">{item.label}</span>
         </button>
       );

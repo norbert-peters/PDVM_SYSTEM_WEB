@@ -340,9 +340,10 @@ function buildFlatPicControl(params: {
 
 function normalizePicType(
   value: any
-): 'string' | 'number' | 'text' | 'text_popup' | 'dropdown' | 'multi_dropdown' | 'true_false' | 'datetime' | 'date' | 'time' | 'go_select_view' | 'action' | 'info' | 'element_list' | 'group_list' | 'color' | 'css_length' | 'css_border' | 'font_family' | 'theme_preview' | 'password' {
+): 'string' | 'number' | 'text' | 'text_popup' | 'dropdown' | 'multi_dropdown' | 'true_false' | 'datetime' | 'date' | 'time' | 'go_select_view' | 'action' | 'info' | 'element_list' | 'group_list' | 'color' | 'css_length' | 'css_border' | 'font_family' | 'theme_preview' | 'password' | 'icon_picker' | 'icon_color' | 'icon_upload' {
   const t = String(value || '').trim().toLowerCase()
   if (t === 'password') return 'password'
+  if (t === 'icon_picker' || t === 'icon_color' || t === 'icon_upload') return t
   // password_input gehoert nur in fluechtige Login-Frames (nicht gespeichert); im Dialog wird das Feld nicht dargestellt
   // (Typ info ohne info-Konfiguration bleibt unsichtbar), damit nie ein Passwort in einen Datensatz gelangt.
   if (t === 'password_input') return 'info'

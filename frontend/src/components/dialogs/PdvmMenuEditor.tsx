@@ -5,7 +5,9 @@ import { PdvmDialogModal } from '../common/PdvmDialogModal'
 import { PdvmInputControl } from '../common/PdvmInputControl'
 import { PdvmInputModal } from '../common/PdvmInputModal'
 import { PdvmLookupSelect } from '../common/PdvmLookupSelect'
-import { MENU_ICON_OPTIONS, renderMenuIcon } from '../menu/menuIcons'
+import { renderMenuIcon } from '../menu/menuIcons'
+import { uiText } from '../../i18n/uiTexts'
+import { parseIconRef } from '../../utils/iconRef'
 
 type MenuGroup = 'GRUND' | 'VERTIKAL' | 'TEMPLATE'
 
@@ -13,6 +15,7 @@ type MenuItem = {
   type?: string
   label?: string
   icon?: string
+  icon_color?: string
   tooltip?: string | null
   enabled?: boolean
   visible?: boolean
@@ -751,7 +754,7 @@ export function PdvmMenuEditor(props: {
             <span style={{ width: 26, display: 'inline-block' }} />
           )}
 
-          {renderMenuIcon((item as any)?.icon ?? (item as any)?.ICON ?? (item as any)?.Icon, 16)}
+          {renderMenuIcon((item as any)?.icon ?? (item as any)?.ICON ?? (item as any)?.Icon, 16, (item as any)?.icon_color)}
           <div style={{ fontWeight: 800 }}>{label}</div>
 
           <div className="pdvm-menu-editor__nodeActions" style={{ marginLeft: 'auto', display: 'flex', gap: 6, alignItems: 'center' }}>
@@ -865,7 +868,8 @@ export function PdvmMenuEditor(props: {
     }
     if (key === 'icon') {
       const s = String(value ?? '').trim()
-      patchItem(selectedItemUid, { icon: s ? s : undefined })
+      // Die Farbe gilt nur fuer Glyphen; bei einem anderen Icon-Typ entfaellt sie
+      patchItem(selectedItemUid, { icon: s ? s : undefined, ...(s && parseIconRef(s)?.kind === 'glyph' ? {} : { icon_color: undefined }) })
       return
     }
     if (key === 'enabled') {
@@ -998,26 +1002,27 @@ export function PdvmMenuEditor(props: {
 
                   if (feldLower === 'icon') {
                     const rawValue = value != null ? String(value) : ''
-                    const hasValue = rawValue && !MENU_ICON_OPTIONS.some((opt) => opt.value === rawValue)
-                    const extraOption = hasValue ? [{ value: rawValue, label: rawValue }] : []
-                    const preview = rawValue || ''
+                    const isGlyph = parseIconRef(rawValue)?.kind === 'glyph'
 
                     return (
-                      <div key={def.key || feld} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div key={def.key || feld} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                         <PdvmInputControl
                           label={label}
                           tooltip={tooltip}
-                          type="dropdown"
+                          type="icon_picker"
                           value={rawValue}
-                          options={[...extraOption, ...MENU_ICON_OPTIONS]}
                           readOnly={readOnly}
                           onChange={(v) => setFieldValue(feld, v)}
                         />
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, opacity: 0.85 }}>
-                          <span>Vorschau:</span>
-                          {renderMenuIcon(preview, 16)}
-                          <span style={{ fontFamily: 'monospace' }}>{preview || '-'}</span>
-                        </div>
+                        {isGlyph ? (
+                          <PdvmInputControl
+                            label={uiText('icon.color')}
+                            type="icon_color"
+                            value={String((selectedItem as any)?.icon_color ?? '')}
+                            readOnly={readOnly}
+                            onChange={(v) => patchItem(selectedItemUid, { icon_color: String(v ?? '').trim() || undefined })}
+                          />
+                        ) : null}
                       </div>
                     )
                   }
