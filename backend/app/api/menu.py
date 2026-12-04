@@ -8,7 +8,7 @@ import logging
 import uuid
 import json
 from pydantic import BaseModel, Field
-from ..core.security import get_current_user, normalized_roles
+from ..core.security import get_current_user, session_roles
 from ..core.pdvm_central_datenbank import PdvmCentralDatabase
 from ..api.gcs import get_gcs_instance
 
@@ -370,7 +370,7 @@ async def get_start_menu(
         vertikal = await expand_templates(vertikal, "VERTIKAL", gcs._system_pool) if vertikal else {}
 
         # Rollen am Menüeintrag (`roles`): Ausblenden serverseitig, vor der Normalisierung
-        user_roles = normalized_roles(getattr(gcs.benutzer, "data", None))
+        user_roles = session_roles(gcs)
         grund = filter_menu_group_by_roles(grund, user_roles)
         vertikal = filter_menu_group_by_roles(vertikal, user_roles)
 
@@ -452,7 +452,7 @@ async def get_app_menu(
         vertikal = await expand_templates(vertikal, "VERTIKAL", gcs._system_pool) if vertikal else {}
 
         # Rollen am Menüeintrag (`roles`): Ausblenden serverseitig, vor der Normalisierung
-        user_roles = normalized_roles(getattr(gcs.benutzer, "data", None))
+        user_roles = session_roles(gcs)
         grund = filter_menu_group_by_roles(grund, user_roles)
         vertikal = filter_menu_group_by_roles(vertikal, user_roles)
 

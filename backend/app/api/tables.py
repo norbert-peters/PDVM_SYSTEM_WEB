@@ -11,6 +11,7 @@ from app.core.pdvm_datetime import datetime_to_pdvm
 from app.core.central_write_service import create_record_central, delete_record_central, update_record_central
 from app.core.pdvm_central_systemsteuerung import get_gcs_session
 from app.core.security import get_current_user
+from app.core import user_access
 from app.core.workflow_draft_access import WorkflowDraftAccess
 from app.core.workflow_draft_service import WorkflowDraftService, DRAFT_TABLE
 
@@ -109,6 +110,12 @@ def _resolve_actor_user_guid(current_user: Dict[str, Any], gcs: Any) -> str:
         raise HTTPException(status_code=401, detail="Benutzerkontext fehlt")
     return str(gcs_user)
 
+def _require_session_for_user_table(table_name: str, gcs: Any) -> None:
+    """Benutzersaetze nur mit Mandanten-Session (Berechtigungskonzept Phase 0); ohne Session greift keine Pruefung."""
+    if user_access.is_user_table(table_name) and gcs is None:
+        raise HTTPException(status_code=401, detail="GCS-Session nicht gefunden")
+
+
 @router.get("/{table_name}", response_model=List[RecordListItem])
 async def read_all_records(
     table_name: str = Path(..., description="Table name"),
@@ -147,8 +154,17 @@ async def read_all_records(
             )
         return result
 
+    _require_session_for_user_table(table_name, gcs)
     db = _open_central_db(table_name, gcs)
-    rows = await db.get_all(where="sec_id IS NULL", order_by="modified_at DESC")
+    where = "sec_id IS NULL"
+    if user_access.is_user_table(table_name):
+        # Nur admin; begrenzt auf Benutzer des angemeldeten Mandanten (superadmin: alle)
+        if not user_access.is_admin(gcs):
+            return []
+        user_condition = user_access.user_list_condition(gcs)
+        if user_condition:
+            where = f"{where} AND {user_condition}"
+    rows = await db.get_all(where=where, order_by="modified_at DESC")
     return [
         {
             "uid": str(row["uid"]),
@@ -203,13 +219,17 @@ async def read_record(
             "modified_at": None,
         }
 
+    _require_session_for_user_table(table_name, gcs)
     db = _open_central_db(table_name, gcs)
     try:
         uid_obj = uuid.UUID(str(uid))
     except ValueError:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Ungueltige UID")
     record = await db.get_by_uid(uid_obj)
-    
+
+    if record and user_access.is_user_table(table_name) and not user_access.can_see_user(gcs, uid_obj, record.get("daten")):
+        record = None
+
     if not record:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -262,6 +282,7 @@ async def create_record(
         return {"uid": str(saved.get("record_uid")), "message": "Draft record created", "storage_scope": "draft", "draft_guid": resolved_draft_guid}
 
     try:
+        _require_session_for_user_table(table_name, gcs)
         created = await create_record_central(
             table_name=table_name,
             daten=record.daten,
@@ -313,6 +334,7 @@ async def update_record(
         return {"message": "Draft record updated", "uid": str(saved.get("record_uid")), "storage_scope": "draft", "draft_guid": resolved_draft_guid}
 
     try:
+        _require_session_for_user_table(table_name, gcs)
         updated = await update_record_central(
             table_name=table_name,
             uid=uid,
@@ -393,6 +415,7 @@ async def delete_record(
         return {"message": "Draft record deleted", "storage_scope": "draft", "draft_guid": resolved_draft_guid}
 
     try:
+        _require_session_for_user_table(table_name, gcs)
         success = await delete_record_central(
             table_name=table_name,
             uid=uid,

@@ -242,19 +242,9 @@ async def _load_effective_user_roles(gcs: PdvmCentralSystemsteuerung) -> Set[str
 
     if isinstance(user_data, dict):
         permissions = _resolve_group_object(user_data, "PERMISSIONS") or {}
-        security = _resolve_group_object(user_data, "SECURITY") or {}
-        settings_group = _resolve_group_object(user_data, "SETTINGS") or {}
 
+        # Einzige Rollenquelle: PERMISSIONS.ROLES (Berechtigungskonzept, Phase 0)
         roles.update(_normalize_roles_raw(_get_ci_value(permissions, "ROLES")))
-        roles.update(_normalize_roles_raw(_get_ci_value(security, "ROLES")))
-
-        security_role = str(_get_ci_value(security, "ROLE") or "").strip().lower()
-        if security_role:
-            roles.add(security_role)
-
-        mode = str(_get_ci_value(settings_group, "MODE") or "").strip().lower()
-        if mode:
-            roles.add(mode)
 
     return roles
 

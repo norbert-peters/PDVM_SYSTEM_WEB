@@ -346,7 +346,7 @@ Tokennamen in `color`/`font` sind bindestrich-normalisiert (`text-on_primary` ==
 
 ## 7. Theme-Editor und Schreibwege (P4)
 
-**Rolle `overlay`:** Wer in `asy_benutzer.PERMISSIONS.ROLES` (auch `SECURITY.ROLES`) die Rolle `overlay` hat, darf Mandanten-Overlay und Theme-Einstellungen des Mandanten ändern. Die Rolle ist unabhängig von `admin` und wird ausdrücklich vergeben (`security.has_overlay_rights`, Dependency `require_overlay_user`).
+**Rolle `overlay`:** Wer in `asy_benutzer.PERMISSIONS.ROLES` die Rolle `overlay` hat, darf Mandanten-Overlay und Theme-Einstellungen des Mandanten ändern. Die Rolle ist unabhängig von `admin` und wird ausdrücklich vergeben (`security.has_overlay_rights`, Dependency `require_overlay_user`).
 
 **Seite `/design`** (`components/design/ThemeEditorPage.tsx`, Link im Header neben dem Hell/Dunkel-Schalter):
 - Tab **Mein Design** (jeder Benutzer): Farbschema (Theme-Paket, nur bei mehr als einem freigegebenen Paket), Variante Hell/Dunkel wählen und die vom Mandanten freigegebenen Tokens überschreiben.

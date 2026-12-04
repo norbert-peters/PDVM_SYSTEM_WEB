@@ -85,8 +85,10 @@ def test_too_many_failed_logins_from_one_ip_are_rejected_before_any_lookup(monke
 def test_forgot_password_needs_user_and_stored_email_and_always_answers_the_same(monkeypatch):
     sent = []
     accounts = {
-        "login@test.de": {"uid": "u-login", "benutzer": "login@test.de", "daten": {"USER": {"EMAIL": "Kontakt@Test.de"}}},
-        "ohne@test.de": {"uid": "u-ohne", "benutzer": "ohne@test.de", "daten": {}},
+        "login@test.de": {"uid": "u-login", "passwort": "$2b$12$hash", "benutzer": "login@test.de", "daten": {"USER": {"EMAIL": "Kontakt@Test.de"}}},
+        "ohne@test.de": {"uid": "u-ohne", "passwort": "$2b$12$hash", "benutzer": "ohne@test.de", "daten": {}},
+        # neu angelegt, noch nicht vom Admin aktiviert (kein Passwort): das erste Passwort gibt nur der Admin aus
+        "neu@test.de": {"uid": "u-neu", "passwort": "", "benutzer": "neu@test.de", "daten": {"USER": {"EMAIL": "Kontakt@Test.de"}}},
     }
 
     class Fake:
@@ -115,6 +117,7 @@ def test_forgot_password_needs_user_and_stored_email_and_always_answers_the_same
         ("login@test.de", "login@test.de"),  # Anmeldename ist nicht die hinterlegte Adresse
         ("unbekannt@test.de", "kontakt@test.de"),  # Benutzer unbekannt
         ("ohne@test.de", "kontakt@test.de"),  # Konto ohne hinterlegte Adresse
+        ("neu@test.de", "kontakt@test.de"),  # Konto noch nicht aktiviert
     ]
     replies = [asyncio.run(run(b, e)) for b, e in cases]
     assert all(r == {"email_sent": True, "message": auth.FORGOT_PASSWORD_REPLY} for r in replies)

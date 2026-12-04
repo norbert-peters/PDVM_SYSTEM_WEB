@@ -149,6 +149,11 @@ async def create_gcs_session(
     return gcs
 
 
+def peek_gcs_session(session_token: str) -> Optional['PdvmCentralSystemsteuerung']:
+    """GCS-Session ohne Nebenwirkungen lesen (kein Ablauf-Check, kein `touch`) - fuer Rollenermittlung im Token-Guard."""
+    return _gcs_sessions.get(session_token)
+
+
 def get_gcs_session(session_token: str) -> Optional['PdvmCentralSystemsteuerung']:
     """
     Holt GCS-Session aus Store
@@ -309,8 +314,11 @@ class PdvmCentralSystemsteuerung:
         self.layout = None
         # Fuer den Mandanten freigegebene Theme-Pakete: guid -> {"name": str, "data": dict}; self.layout ist das Standard-Paket
         self.layout_packages: Dict[str, Dict[str, Any]] = {}
-        # Mandanten-Overlay (nur Abweichungen zum Theme-Paket), msy_layout-Zeile mit link_uid = Mandant
+        # Layout-Overlay-Cache (nur Abweichungen zum Theme-Paket), msy_layout-Zeile mit link_uid = Mandant
         self.layout_overlay: Dict[str, Any] = {}
+
+        # Wirksamer Zugriff der Sitzung (Berechtigungskonzept, access_service); wird beim Mandantenwechsel gebildet
+        self.access: Any = None
         
         # ===== DESKTOP-PATTERN: Separate Instanzen =====
         

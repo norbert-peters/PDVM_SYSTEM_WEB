@@ -11,9 +11,37 @@
     "sys_beschreibungen",
     "sys_textvorlagen",
     "msy_textvorlagen",
-    "sys_icons"
+    "sys_icons",
+    "sys_rechte",
+    "sys_rollen",
+    "sys_dimensionen",
+    "sys_zugriffsprofile"
   ],
   "assignments": {
+    "sys_rechte": {
+      "mode": "MANUAL",
+      "decision_locked": true,
+      "review_rule": "Bezeichnungen der Rechte (DE-DE, EN-US) werden manuell gepflegt; Seeds sind freigegeben (APPROVED_BY=system), Aenderungen nur durch superadmin.",
+      "review_required": true
+    },
+    "sys_rollen": {
+      "mode": "MANUAL",
+      "decision_locked": true,
+      "review_rule": "Bezeichnungen der Rollen (DE-DE, EN-US) werden manuell gepflegt; Seeds sind freigegeben (APPROVED_BY=system), Aenderungen nur durch superadmin.",
+      "review_required": true
+    },
+    "sys_dimensionen": {
+      "mode": "MANUAL",
+      "decision_locked": true,
+      "review_rule": "Bezeichnungen der Ordnungsbegriffe (DE-DE, EN-US) werden manuell gepflegt; Seeds sind freigegeben (APPROVED_BY=system), Aenderungen nur durch superadmin.",
+      "review_required": true
+    },
+    "sys_zugriffsprofile": {
+      "mode": "MANUAL",
+      "decision_locked": true,
+      "review_rule": "Bezeichnungen der Profilvorlagen (DE-DE, EN-US) werden manuell gepflegt; Seeds sind freigegeben (APPROVED_BY=system), Aenderungen nur durch superadmin.",
+      "review_required": true
+    },
     "sys_icons": {
       "mode": "MANUAL",
       "decision_locked": true,

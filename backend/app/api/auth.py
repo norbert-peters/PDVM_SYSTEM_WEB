@@ -299,6 +299,10 @@ async def forgot_password(payload: ForgotPasswordRequest, request: Request):
             if not user:
                 logger.info("Passwort vergessen: Benutzer unbekannt (%s)", benutzer)
                 return
+            if not str(user.get("passwort") or "").strip():
+                # Noch nicht aktiviert: nur der Admin des Mandanten gibt das erste Passwort aus (Aktion user.password_reset)
+                logger.info("Passwort vergessen: Konto %s ist noch nicht aktiviert", benutzer)
+                return
             stored = stored_user_email(user)
             if not stored:
                 logger.warning("Passwort vergessen: Konto %s hat keine E-Mail-Adresse hinterlegt", benutzer)

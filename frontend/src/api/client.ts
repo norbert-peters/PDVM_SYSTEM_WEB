@@ -1271,6 +1271,22 @@ export const controlDictAPI = {
 // Export axios instance for backward compatibility
 export const apiClient = api
 
+/** Wirksamer Zugriff der Sitzung (Berechtigungskonzept): Rollen im angemeldeten Mandanten, Rechte, Modus */
+export interface AccessMe {
+  mandant: string
+  roles: string[]
+  system_roles: string[]
+  mandant_roles: string[]
+  rights: Record<string, string>
+  unrestricted: boolean
+  mode: string
+  legacy: boolean
+}
+
+export const accessAPI = {
+  me: async (): Promise<AccessMe> => (await api.get('/access/me')).data,
+}
+
 // Default export for backward compatibility
 export default {
   auth: authAPI,

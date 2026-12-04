@@ -15,8 +15,6 @@ from __future__ import annotations
 
 import copy
 import uuid
-import secrets
-import string
 import json
 from typing import Any, Dict, List, Optional
 
@@ -30,7 +28,7 @@ from app.core.control_runtime_service import (
 from app.core.central_write_service import create_record_central, update_record_central
 from app.core.pdvm_central_datenbank import PdvmCentralDatabase
 from app.core.pdvm_central_benutzer import PdvmCentralBenutzer
-from app.core.user_manager import UserManager
+from app.core import user_access
 from app.core.database import DatabasePool
 from app.core.dialog_frame_helpers import (
     _as_object,
@@ -614,28 +612,6 @@ async def _resolve_modul_template(
     return daten_copy
 
 
-def _generate_temp_password(length: int = 12) -> str:
-    if length < 12:
-        length = 12
-    lower = string.ascii_lowercase
-    upper = string.ascii_uppercase
-    digits = string.digits
-    special = "@$!%*?&"
-
-    chars = [
-        secrets.choice(lower),
-        secrets.choice(upper),
-        secrets.choice(digits),
-        secrets.choice(special),
-    ]
-    pool = lower + upper + digits + special
-    while len(chars) < length:
-        chars.append(secrets.choice(pool))
-
-    secrets.SystemRandom().shuffle(chars)
-    return "".join(chars)
-
-
 def _mirror_row_meta_into_root(*, daten: Dict[str, Any], row: Dict[str, Any]) -> Dict[str, Any]:
     """Spiegelt ROOT.SELF_* strikt aus DB-Spalten (Read-Weg gewinnt immer)."""
     payload = {
@@ -723,8 +699,15 @@ async def load_dialog_rows_uid_name(
 
     db = PdvmDatabase(root_table, system_pool=gcs._system_pool, mandant_pool=gcs._mandant_pool)
 
+    where = ""
+    if user_access.is_user_table(root_table):
+        # Berechtigungskonzept Phase 0: Benutzerliste nur fuer admin, begrenzt auf den angemeldeten Mandanten
+        if not user_access.is_admin(gcs):
+            return []
+        where = user_access.user_list_condition(gcs)
+
     # MVP: keine Filter/Sort/Group Logik; nur Name/UID anzeigen.
-    raw_rows = await db.get_all(order_by="name ASC", limit=limit, offset=offset)
+    raw_rows = await db.get_all(where=where, order_by="name ASC", limit=limit, offset=offset)
 
     return [
         {
@@ -756,7 +739,9 @@ async def load_dialog_record(
         if not isinstance(daten, dict):
             daten = {}
 
-        # SYSTEM-Gruppe mit Spalten (benutzer als Spalte)
+        # Berechtigungskonzept Phase 0: Benutzersaetze nur fuer berechtigte Sitzungen (sonst wie "nicht gefunden")
+        if not user_access.can_see_user(gcs, record_uuid, daten):
+            raise KeyError(f"Datensatz nicht gefunden: {record_uuid}")
         system_group = daten.get("SYSTEM") if isinstance(daten.get("SYSTEM"), dict) else {}
         if not isinstance(system_group, dict):
             system_group = {}
@@ -1109,6 +1094,10 @@ async def build_dialog_draft_from_template(
         daten=_as_object(daten_copy),
     )
 
+    if _is_new_set_legacy_user_exception(root_table):
+        # Berechtigungskonzept Phase 0: der Entwurf traegt die Mandantenzuordnung, damit das Speichern sie nicht ueberschreibt
+        daten_copy = user_access.prepare_new_user(gcs, daten_copy)
+
     return {
         "name": name_norm,
         "daten": daten_copy,
@@ -1198,11 +1187,13 @@ async def create_dialog_record_from_template(
     )
 
     if _is_new_set_legacy_user_exception(root_table):
+        # Berechtigungskonzept Phase 0: nur admin legt Benutzer an; Mandantenzuordnung/Rollen setzt die Pruefung
+        daten_copy = user_access.prepare_new_user(gcs, daten_copy)
         benutzer_value = name_value
 
-        passwort_value = template_row.get("passwort")
-        if not passwort_value:
-            passwort_value = UserManager.hash_password(_generate_temp_password())
+        # Neue Benutzer haben kein Passwort (leerer Hash: Anmeldung unmoeglich); der Admin aktiviert sie mit der Aktion
+        # `user.password_reset` (maschinelles Passwort per E-Mail, Wechsel bei der ersten Anmeldung).
+        passwort_value = user_access.NO_PASSWORD
 
         pool = DatabasePool._pool_auth
         async with pool.acquire() as conn:

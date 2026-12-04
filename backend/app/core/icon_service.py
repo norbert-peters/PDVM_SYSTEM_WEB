@@ -30,7 +30,7 @@ from app.core.central_write_service import create_record_central, update_record_
 from app.core.i18n_policy import DEFAULT_LANGUAGE_FALLBACK, normalize_language
 from app.core.icon_compose import LAYOUTS, MODES, compose_app_svg, resolve_colors
 from app.core.pdvm_datenbank import PdvmDatabase
-from app.core.security import normalized_roles
+from app.core.security import session_roles
 from app.core.text_template_service import bump_version
 
 logger = logging.getLogger(__name__)
@@ -255,7 +255,8 @@ async def get_snapshot(system_pool: Any = None) -> IconSnapshot:
     if hit and time.monotonic() < hit[0]:
         return hit[1]
     rows = await PdvmDatabase(TABLE, system_pool=pool).get_all(where=ACTIVE_ROWS, order_by="name")
-    snapshot = build_snapshot([r["daten"] for r in rows if isinstance(r.get("daten"), dict)], await _load_categories(pool) or None)
+    snapshot = build_snapshot([r["daten"] for r in rows if isinstance(r.get("daten"), dict) and str(r.get("uid")) not in RESERVED_UIDS],
+                              await _load_categories(pool) or None)
     _cache[id(pool)] = (time.monotonic() + CACHE_TTL_SECONDS, snapshot)
     return snapshot
 
@@ -313,7 +314,7 @@ def classify_upload(data: bytes) -> Dict[str, str]:
 
 
 def _roles_of(gcs: Any) -> set:
-    return normalized_roles(getattr(getattr(gcs, "benutzer", None), "data", None))
+    return session_roles(gcs)
 
 
 def _actor_label(gcs: Any, actor_user_uid: Any) -> str:

@@ -3,6 +3,7 @@ Authentication and Security
 JWT tokens, password hashing
 """
 from datetime import datetime, timedelta
+import logging
 import uuid
 from typing import Any, Optional, Set
 from jose import JWTError, jwt
@@ -10,6 +11,8 @@ from passlib.context import CryptContext
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 # Password hashing
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
@@ -103,35 +106,47 @@ async def get_current_user(request: Request, token: str = Depends(oauth2_scheme)
                 detail="Passwortänderung erforderlich",
             )
 
+        user_data["user_data"] = await _with_effective_roles(token, user_data["user_data"])
+
         return user_data
-    
+
     except JWTError:
         raise credentials_exception
+
+
+async def _with_effective_roles(token: str, user_data: Any) -> Any:
+    """Ersetzt in den Token-Nutzdaten (nur in dieser Anfrage, nichts wird gespeichert) die Rollen durch die wirksamen Rollen
+    der Mandanten-Session (Systemrollen + Rollen im Mandanten). Ohne Session oder bei Fehlern bleiben die Token-Rollen."""
+    try:
+        from app.core import access_service
+        from app.core.pdvm_central_systemsteuerung import peek_gcs_session
+
+        gcs = peek_gcs_session(token)
+        if gcs is None:
+            return user_data
+        snapshot = await access_service.get_access(gcs)
+    except Exception as exc:
+        logger.warning("Wirksame Rollen nicht ermittelt, Token-Rollen gelten: %s", exc)
+        return user_data
+    data = dict(user_data) if isinstance(user_data, dict) else {}
+    permissions = dict(data.get("PERMISSIONS")) if isinstance(data.get("PERMISSIONS"), dict) else {}
+    permissions["ROLES"] = sorted(snapshot.roles)
+    data["PERMISSIONS"] = permissions
+    return data
 
 
 def has_admin_rights(current_user: dict) -> bool:
     """
     Zentraler Admin-Check fuer API-Guards.
 
-    Unterstützte Quellen:
-    - user_data.SECURITY.IS_ADMIN
-    - normalisierte Rollen aus SECURITY/PERMISSIONS/SETTINGS
+    Einzige Rollenquelle ist `asy_benutzer.PERMISSIONS.ROLES` (Berechtigungskonzept, Phase 0). Die frueheren Nebenquellen
+    `SECURITY.IS_ADMIN`, `SECURITY.ROLE(S)` und `SETTINGS.MODE` zaehlen nicht mehr.
     """
-    if not isinstance(current_user, dict):
-        return False
-
-    user_data = current_user.get("user_data")
-    if not isinstance(user_data, dict):
-        return False
-
-    security = user_data.get("SECURITY") if isinstance(user_data.get("SECURITY"), dict) else {}
-    is_admin = security.get("IS_ADMIN")
-    roles = _normalized_security_roles(current_user)
-    return is_admin in (True, 1, "1", "true", "TRUE") or bool(roles.intersection({"admin", "superadmin"}))
+    return bool(_normalized_security_roles(current_user).intersection({"admin", "superadmin"}))
 
 
 def _normalized_security_roles(current_user: dict) -> Set[str]:
-    """Liest und normalisiert Rollen aus user_data.SECURITY, PERMISSIONS und SETTINGS."""
+    """Liest die Rollen aus `user_data.PERMISSIONS.ROLES` (Liste oder CSV), klein geschrieben."""
     if not isinstance(current_user, dict):
         return set()
 
@@ -139,61 +154,19 @@ def _normalized_security_roles(current_user: dict) -> Set[str]:
     if not isinstance(user_data, dict):
         return set()
 
-    security = user_data.get("SECURITY")
     permissions = user_data.get("PERMISSIONS")
-    settings_node = user_data.get("SETTINGS")
-
-    security = security if isinstance(security, dict) else {}
     permissions = permissions if isinstance(permissions, dict) else {}
-    settings_node = settings_node if isinstance(settings_node, dict) else {}
 
-    roles: Set[str] = set()
-
-    role = str(security.get("ROLE") or "").strip().lower()
-    if role:
-        roles.add(role)
-
-    roles_raw = security.get("ROLES")
-    if isinstance(roles_raw, list):
-        for item in roles_raw:
-            item_norm = str(item or "").strip().lower()
-            if item_norm:
-                roles.add(item_norm)
-    elif isinstance(roles_raw, str):
-        for item in roles_raw.split(","):
-            item_norm = str(item or "").strip().lower()
-            if item_norm:
-                roles.add(item_norm)
-
-    # Zusätzliche Rollenquelle: PERMISSIONS.ROLES
-    permissions_roles = permissions.get("ROLES")
-    if isinstance(permissions_roles, list):
-        for item in permissions_roles:
-            item_norm = str(item or "").strip().lower()
-            if item_norm:
-                roles.add(item_norm)
-    elif isinstance(permissions_roles, str):
-        for item in permissions_roles.split(","):
-            item_norm = str(item or "").strip().lower()
-            if item_norm:
-                roles.add(item_norm)
-
-    # Fallback aus SETTINGS.MODE (z. B. admin/develop)
-    mode = str(settings_node.get("MODE") or "").strip().lower()
-    if mode:
-        roles.add(mode)
-
-    return roles
+    raw = permissions.get("ROLES")
+    if isinstance(raw, str):
+        raw = raw.split(",")
+    if not isinstance(raw, (list, tuple, set)):
+        return set()
+    return {str(item or "").strip().lower() for item in raw if str(item or "").strip()}
 
 
 def has_develop_rights(current_user: dict) -> bool:
-    """
-    Zentraler Develop-Check fuer API-Guards.
-
-    Unterstuetzte Quellen:
-    - user_data.SECURITY.ROLE (develop|developer)
-    - user_data.SECURITY.ROLES (Liste oder CSV)
-    """
+    """Zentraler Develop-Check fuer API-Guards (Rolle `develop`, Altschreibweise `developer`)."""
     roles = _normalized_security_roles(current_user)
     return bool(roles.intersection({"develop", "developer"}))
 
@@ -229,10 +202,22 @@ def normalized_roles(user_data: Any) -> Set[str]:
     return _normalized_security_roles({"user_data": user_data if isinstance(user_data, dict) else {}})
 
 
+def session_roles(gcs: Any) -> Set[str]:
+    """Wirksame Rollen der Mandanten-Session: Systemrollen und Rollen im angemeldeten Mandanten (`access_service`).
+
+    Ohne gebildeten Zugriff (z. B. direkt nach dem Login) gelten die Rollen aus den Benutzerdaten der Session.
+    """
+    from app.core import access_service
+
+    snapshot = access_service.peek(gcs)
+    if snapshot is not None:
+        return set(snapshot.roles)
+    return normalized_roles(getattr(getattr(gcs, "benutzer", None), "data", None))
+
+
 def session_has_admin_rights(gcs: Any) -> bool:
-    """Admin-Check anhand der Benutzerdaten der GCS-Session (Mandanten-Session, keine JWT-Nutzdaten)."""
-    benutzer = getattr(gcs, "benutzer", None)
-    return has_admin_rights({"user_data": getattr(benutzer, "data", None)})
+    """Admin-Check anhand der wirksamen Rollen der GCS-Session (Mandant beachtet, keine JWT-Nutzdaten)."""
+    return bool(session_roles(gcs).intersection({"admin", "superadmin"}))
 
 
 async def require_overlay_user(current_user: dict = Depends(get_current_user)) -> dict:

@@ -1,0 +1,313 @@
+"""Wirksamer Zugriff einer Sitzung (docs/specs/PDVM_BERECHTIGUNGEN_KONZEPT_V1.md, Abschnitt 4.1).
+
+Beim Mandantenwechsel (und danach hoechstens alle `ACCESS_TTL_SECONDS` oder nach einer Aenderung) wird einmal gebildet:
+
+- **Systemrollen** (global): `asy_benutzer.PERMISSIONS.ROLES` mit Geltungsbereich `system` im Rollenkatalog (`sys_rollen`).
+- **Mandantenrollen** und **Profile**: Satz `asy_rechte` (Benutzer x Mandant). Fehlt er (noch nicht migriert), gelten die
+  Mandantenrollen aus `PERMISSIONS.ROLES` weiter (Legacy-Rueckfall); ist der Katalog leer, bleibt alles wie bisher global.
+- **Rechte**: implizite Rechte der Rollen und Berechtigungen der Profile (`msy_security`), je Recht die hoechste Stufe.
+
+Das Ergebnis liegt als `gcs.access` in der Sitzung. Die Pruefungen danach sind reine Speicherzugriffe. `superadmin` ist
+`unrestricted`. Aenderungen an Rollen, Rechten, Profilen oder `asy_rechte` rufen `invalidate_access()`.
+"""
+from __future__ import annotations
+
+import logging
+import time
+import uuid
+from dataclasses import dataclass, field
+from typing import Any, Dict, FrozenSet, Iterable, List, Mapping, Optional, Tuple
+
+from app.core import access_records as ar
+from app.core.pdvm_datenbank import PdvmDatabase
+
+logger = logging.getLogger(__name__)
+
+ACCESS_TTL_SECONDS = 60.0
+CATALOG_TTL_SECONDS = 60.0
+ACTIVE_ROWS = "COALESCE(historisch, 0) = 0 AND (gilt_bis IS NULL OR gilt_bis > now())"
+ROLE_ALIASES = {"developer": "develop", "man_admin": "admin"}  # Altschreibweisen (Migration, Konzept 11.4)
+LEGACY_SYSTEM_ROLES = frozenset({"superadmin", "develop", "overlay", "vorlagen", "delmand"})
+
+_epoch = 0
+_catalog_cache: Dict[int, Tuple[float, int, "Catalog"]] = {}
+
+
+def invalidate_access() -> None:
+    """Rollen, Rechte, Profile oder Benutzerrechte wurden geaendert: Sitzungen bilden ihren Zugriff neu."""
+    global _epoch
+    _epoch += 1
+    _catalog_cache.clear()
+
+
+@dataclass(frozen=True)
+class Catalog:
+    roles: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)  # key -> {scope, implies, rights, delegable_by}
+    rights: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)  # key -> {kind, tables}
+
+    @property
+    def empty(self) -> bool:
+        return not self.roles
+
+    def scope_of(self, role: str) -> str:
+        """Unbekannte Rollen bleiben global (wie bisher)."""
+        return str((self.roles.get(role) or {}).get("scope") or "system")
+
+    def table_rights(self) -> Dict[str, str]:
+        """Tabelle -> Rechteschluessel (eine Tabelle haengt an hoechstens einem Recht)."""
+        out: Dict[str, str] = {}
+        for key, meta in self.rights.items():
+            for table in meta.get("tables") or ():
+                out.setdefault(str(table), key)
+        return out
+
+
+@dataclass(frozen=True)
+class Grant:
+    right: str
+    level: str
+    scope: Mapping[str, Tuple[Any, ...]]
+
+
+@dataclass(frozen=True)
+class AccessSnapshot:
+    version: int
+    built_at: float
+    user: str
+    mandant: str
+    system_roles: FrozenSet[str]
+    mandant_roles: FrozenSet[str]
+    roles: FrozenSet[str]  # System- und Mandantenrollen inklusive eingeschlossener Rollen
+    rights: Mapping[str, str]  # Recht -> hoechste Stufe
+    grants: Tuple[Grant, ...]  # Berechtigungen aus Profilen (Datenbereiche: Phase 4)
+    profiles: Tuple[str, ...]
+    unrestricted: bool  # superadmin
+    legacy: bool  # kein Satz asy_rechte: Mandantenrollen stammen aus PERMISSIONS.ROLES
+    mode: str  # ACCESS_MODE: off | audit | enforce
+
+    def has_role(self, role: str) -> bool:
+        return role in self.roles
+
+    def level_of(self, right: str) -> str:
+        return "w" if self.unrestricted else str(self.rights.get(right) or "")
+
+    def allows(self, right: str, level: str = "r") -> bool:
+        return self.unrestricted or ar.level_allows(self.rights.get(right), level)
+
+
+# --- Hilfen -----------------------------------------------------------------------------------------------------------
+
+def _as_dict(value: Any) -> Dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def parse_roles(value: Any) -> List[str]:
+    """Rollenliste (Liste oder CSV), klein geschrieben, Altschreibweisen abgebildet, ohne Doppelte."""
+    if isinstance(value, str):
+        value = value.split(",")
+    if not isinstance(value, (list, tuple, set)):
+        return []
+    out: List[str] = []
+    for item in value:
+        role = str(item or "").strip().lower()
+        role = ROLE_ALIASES.get(role, role)
+        if role and role not in out:
+            out.append(role)
+    return out
+
+
+def _implied(roles: Iterable[str], catalog: Catalog) -> set:
+    result, queue = set(roles), list(roles)
+    while queue:
+        for implied in parse_roles((catalog.roles.get(queue.pop()) or {}).get("implies")):
+            if implied not in result:
+                result.add(implied)
+                queue.append(implied)
+    return result
+
+
+def _scope_tuple(scope: Any) -> Dict[str, Tuple[Any, ...]]:
+    out: Dict[str, Tuple[Any, ...]] = {}
+    for dim, values in _as_dict(scope).items():
+        out[str(dim)] = tuple(tuple(sorted(v.items())) if isinstance(v, dict) else v for v in (values or []))
+    return out
+
+
+# --- Katalog ----------------------------------------------------------------------------------------------------------
+
+async def load_catalog(system_pool: Any) -> Catalog:
+    """Rollen und Rechte aus dem System (gecacht). Fehlen die Tabellen, ist der Katalog leer (alte Rollenlogik)."""
+    hit = _catalog_cache.get(id(system_pool))
+    if hit and hit[1] == _epoch and time.monotonic() - hit[0] < CATALOG_TTL_SECONDS:
+        return hit[2]
+    roles: Dict[str, Dict[str, Any]] = {}
+    rights: Dict[str, Dict[str, Any]] = {}
+    try:
+        for row in await PdvmDatabase(ar.ROLES_TABLE, system_pool=system_pool).get_all(where=ACTIVE_ROWS):
+            daten = _as_dict(row.get("daten"))
+            root = _as_dict(daten.get("ROOT"))
+            key = str(root.get("KEY") or "").strip().lower()
+            if key and root.get("ACTIVE") is not False:
+                roles[key] = {
+                    "scope": root.get("SCOPE") or "system", "implies": parse_roles(root.get("IMPLIES")),
+                    "delegable_by": parse_roles(root.get("DELEGABLE_BY")), "rights": dict(_as_dict(daten.get("RIGHTS"))),
+                }
+        for row in await PdvmDatabase(ar.RIGHTS_TABLE, system_pool=system_pool).get_all(where=ACTIVE_ROWS):
+            daten = _as_dict(row.get("daten"))
+            root = _as_dict(daten.get("ROOT"))
+            key = str(root.get("KEY") or "").strip().lower()
+            if key and root.get("ACTIVE") is not False:
+                rights[key] = {"kind": root.get("KIND"), "tables": [str(t) for t in (root.get("TABLES") or [])]}
+    except Exception as exc:  # Tabellen noch nicht angelegt (vor dem Seed) oder kein Systempool
+        logger.info("Rollen-/Rechtekatalog nicht lesbar, es gilt die bisherige Rollenlogik: %s", exc)
+        roles, rights = {}, {}
+    catalog = Catalog(roles, rights)
+    _catalog_cache[id(system_pool)] = (time.monotonic(), _epoch, catalog)
+    return catalog
+
+
+# --- Aufbau -----------------------------------------------------------------------------------------------------------
+
+def compose(
+    *, user: str, mandant: str, legacy_roles: Iterable[str], rights_row: Optional[Mapping[str, Any]], profiles: Iterable[Mapping[str, Any]],
+    catalog: Catalog, mode: str = ar.DEFAULT_ACCESS_MODE,
+) -> AccessSnapshot:
+    """Reine Zusammenfuehrung (testbar ohne Datenbank)."""
+    legacy = parse_roles(list(legacy_roles))
+    if catalog.empty:
+        system_roles, mandant_roles, is_legacy = set(legacy), set(), True
+    else:
+        system_roles = {r for r in legacy if catalog.scope_of(r) == "system"}
+        legacy_mandant = {r for r in legacy if catalog.scope_of(r) == "mandant"}
+        if rights_row is None:
+            mandant_roles, is_legacy = legacy_mandant, True
+        else:
+            access = _as_dict(rights_row.get("ACCESS"))
+            mandant_roles = {r for r in parse_roles(access.get("ROLES")) if catalog.scope_of(r) == "mandant"}
+            is_legacy = False
+
+    roles = _implied(system_roles | mandant_roles, catalog)
+    rights: Dict[str, str] = {}
+    for role in roles:
+        for key, level in _as_dict((catalog.roles.get(role) or {}).get("rights")).items():
+            rights[key] = ar.max_level(rights.get(key), level)
+    grants: List[Grant] = []
+    profile_uids: List[str] = []
+    for profile in profiles:
+        root = _as_dict(profile.get("ROOT"))
+        profile_uids.append(str(root.get("SELF_GUID") or ""))
+        for grant in _as_dict(profile.get("GRANTS")).values():
+            grant = _as_dict(grant)
+            key, level = str(grant.get("RIGHT") or ""), str(grant.get("LEVEL") or "")
+            if key and level in ar.LEVELS:
+                rights[key] = ar.max_level(rights.get(key), level)
+                grants.append(Grant(key, level, _scope_tuple(grant.get("SCOPE"))))
+
+    return AccessSnapshot(
+        version=_epoch, built_at=time.monotonic(), user=str(user).lower(), mandant=str(mandant).lower(),
+        system_roles=frozenset(system_roles), mandant_roles=frozenset(mandant_roles), roles=frozenset(roles),
+        rights=dict(rights), grants=tuple(grants), profiles=tuple(profile_uids),
+        unrestricted="superadmin" in roles, legacy=is_legacy, mode=mode if mode in ar.ACCESS_MODES else ar.DEFAULT_ACCESS_MODE,
+    )
+
+
+def _profile_uids(rights_row: Optional[Mapping[str, Any]]) -> List[uuid.UUID]:
+    out: List[uuid.UUID] = []
+    for raw in _as_dict((rights_row or {}).get("ACCESS")).get("PROFILES") or []:
+        try:
+            out.append(uuid.UUID(str(raw)))
+        except ValueError:
+            continue
+    return out
+
+
+def _mode_of(gcs: Any) -> str:
+    try:
+        cfg = _as_dict(_as_dict(getattr(getattr(gcs, "mandant", None), "data", None)).get("CONFIG"))
+        return str(cfg.get("ACCESS_MODE") or ar.DEFAULT_ACCESS_MODE).strip().lower()
+    except Exception:
+        return ar.DEFAULT_ACCESS_MODE
+
+
+async def build_access(gcs: Any) -> AccessSnapshot:
+    user_uid, mandant_uid = uuid.UUID(str(gcs.user_guid)), uuid.UUID(str(gcs.mandant_guid))
+    catalog = await load_catalog(getattr(gcs, "_system_pool", None))
+
+    user_row = await PdvmDatabase("asy_benutzer").get_by_uid(user_uid)
+    user_daten = _as_dict((user_row or {}).get("daten")) or _as_dict(getattr(getattr(gcs, "benutzer", None), "data", None))
+    legacy_roles = _as_dict(user_daten.get("PERMISSIONS")).get("ROLES")
+
+    rights_row = None
+    profiles: List[Mapping[str, Any]] = []
+    if not catalog.empty:
+        try:
+            row = await PdvmDatabase(ar.USER_RIGHTS_TABLE).get_by_uid(uuid.UUID(ar.user_rights_uid(user_uid, mandant_uid)))
+            rights_row = _as_dict((row or {}).get("daten")) or None
+            wanted = _profile_uids(rights_row)
+            if wanted:
+                db = PdvmDatabase(ar.PROFILE_TABLE, system_pool=gcs._system_pool, mandant_pool=getattr(gcs, "_mandant_pool", None))
+                rows = await db.get_all(where=f"uid = ANY($1::uuid[]) AND {ACTIVE_ROWS}", params=(wanted,))
+                profiles = [_as_dict(r.get("daten")) for r in rows]
+        except Exception as exc:  # asy_rechte/msy_security fehlen noch: Legacy-Rueckfall
+            logger.info("Benutzerrechte nicht lesbar, Legacy-Rueckfall: %s", exc)
+            rights_row, profiles = None, []
+
+    return compose(user=str(user_uid), mandant=str(mandant_uid), legacy_roles=parse_roles(legacy_roles) or [],
+                   rights_row=rights_row, profiles=profiles, catalog=catalog, mode=_mode_of(gcs))
+
+
+# --- Zugriff fuer Aufrufer ----------------------------------------------------------------------------------------------
+
+def peek(gcs: Any) -> Optional[AccessSnapshot]:
+    snap = getattr(gcs, "access", None)
+    return snap if isinstance(snap, AccessSnapshot) else None
+
+
+def _fresh(snap: Optional[AccessSnapshot]) -> bool:
+    return snap is not None and snap.version == _epoch and time.monotonic() - snap.built_at < ACCESS_TTL_SECONDS
+
+
+async def get_access(gcs: Any, *, force: bool = False) -> AccessSnapshot:
+    snap = peek(gcs)
+    if not force and _fresh(snap):
+        return snap  # type: ignore[return-value]
+    snap = await build_access(gcs)
+    try:
+        gcs.access = snap
+    except Exception:
+        pass
+    return snap
+
+
+def roles_of(gcs: Any) -> set:
+    """Wirksame Rollen der Sitzung (synchron): Snapshot, sonst die Rollen aus den Benutzerdaten."""
+    snap = peek(gcs)
+    if snap is not None:
+        return set(snap.roles)
+    data = _as_dict(getattr(getattr(gcs, "benutzer", None), "data", None))
+    return set(parse_roles(_as_dict(data.get("PERMISSIONS")).get("ROLES")))
+
+
+async def ensure_mandant_profiles(*, system_pool: Any, mandant_pool: Any, mandant_uid: Any) -> int:
+    """Profilvorlagen (`sys_zugriffsprofile`) einmalig als Zugriffsprofile in den Mandanten (`msy_security`) kopieren.
+
+    Vorhandene Profile (gleiche UID je Mandant und Schluessel) bleiben unveraendert, auch wenn der Mandant sie angepasst hat.
+    """
+    from app.core.central_write_service import create_record_central
+    from app.core.pdvm_datetime import now_pdvm_str
+
+    templates = await PdvmDatabase(ar.PROFILE_TEMPLATE_TABLE, system_pool=system_pool).get_all(where=ACTIVE_ROWS)
+    db = PdvmDatabase(ar.PROFILE_TABLE, system_pool=system_pool, mandant_pool=mandant_pool)
+    copied, stamp = 0, now_pdvm_str()
+    for row in templates:
+        template = _as_dict(row.get("daten"))
+        key = str(_as_dict(template.get("ROOT")).get("KEY") or "")
+        if not key:
+            continue
+        uid = uuid.UUID(ar.profile_uid(mandant_uid, key))
+        if await db.get_by_uid(uid) is not None:
+            continue
+        daten = ar.build_mandant_profile(mandant_uid, template, stamp)
+        await create_record_central(table_name=ar.PROFILE_TABLE, uid=uid, daten=daten, name=key, system_pool=system_pool, mandant_pool=mandant_pool)
+        copied += 1
+    return copied

@@ -21,6 +21,7 @@ from app.core.pdvm_datenbank import PdvmDatabase
 from app.core.mandant_tombstone import without_deleted
 from app.core.config import settings
 from app.core.pdvm_datetime import datetime_to_pdvm, get_form_timestamp
+from app.core import user_access
 
 
 _LEGACY_VIEW_TABLE_ALIASES = {
@@ -260,41 +261,25 @@ async def load_view_base_rows(
     control_fields: Optional[List[tuple[str, str]]] = None,
 ) -> List[Dict[str, Any]]:
     def _user_has_role(role_name: str) -> bool:
-        try:
-            roles, _ = gcs.benutzer.get_value("PERMISSIONS", "ROLES", ab_zeit=float(gcs.stichtag))
-        except Exception:
-            roles = None
+        return str(role_name).strip().lower() in user_access.session_roles(gcs)
 
-        if roles is None:
-            return False
-
-        role_norm = str(role_name).strip().lower()
-        if isinstance(roles, list):
-            return any(str(r).strip().lower() == role_norm for r in roles)
-
-        # Fallback: String-Listen erlauben (z.B. "admin,user")
-        try:
-            roles_str = str(roles)
-        except Exception:
-            return False
-
-        candidates = [r.strip().lower() for r in roles_str.replace(";", ",").split(",") if r.strip()]
-        return role_norm in candidates
+    where = ""
+    if not include_historisch:
+        where = "historisch = 0"
 
     if str(table_name).strip().lower() == "asy_benutzer":
-        # Zugriff auf asy_benutzer nur für Admin-Role
-        if not _user_has_role("admin"):
+        # Zugriff auf asy_benutzer nur für Admin-Rolle, begrenzt auf Benutzer des angemeldeten Mandanten (superadmin: alle)
+        if not _user_has_role("admin") and not _user_has_role("superadmin"):
             return []
+        user_condition = user_access.user_list_condition(gcs)
+        if user_condition:
+            where = f"({where}) AND {user_condition}" if where else user_condition
 
     db = PdvmDatabase(
         table_name,
         system_pool=gcs._system_pool,
         mandant_pool=gcs._mandant_pool,
     )
-
-    where = ""
-    if not include_historisch:
-        where = "historisch = 0"
 
     def _gilt_bis_is_expired(gilt_bis_value: Any, stichtag_pdvm: float) -> bool:
         """True wenn gilt_bis <= Stichtag (Datensatz in View nicht mehr sichtbar)."""

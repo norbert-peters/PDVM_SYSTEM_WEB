@@ -23,7 +23,7 @@ from app.core import mandant_delete_service
 from app.core.mandant_setup_service import MANDANT_TABLE, grant_mandant_access, mandant_setup_state, setup_mandant_database
 from app.core.password_reset_service import issue_password_reset, update_account_lock
 from app.core.pdvm_central_benutzer import PdvmCentralBenutzer
-from app.core.security import normalized_roles, session_has_admin_rights
+from app.core.security import session_roles as _session_roles, session_has_admin_rights
 
 logger = logging.getLogger(__name__)
 
@@ -105,8 +105,7 @@ def result(message: str, *, key: str, status: str = "ok", severity: str = "info"
 
 
 def session_roles(gcs: Any) -> set:
-    benutzer = getattr(gcs, "benutzer", None)
-    roles = set(normalized_roles(getattr(benutzer, "data", None)))
+    roles = set(_session_roles(gcs))
     if session_has_admin_rights(gcs):
         roles.add("admin")
     return roles

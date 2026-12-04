@@ -21,6 +21,20 @@ def _is_icon_table(table_name: str) -> bool:
     return str(table_name or "").strip().lower() == "sys_icons"
 
 
+def _user_access():
+    # Lazy: user_access importiert security (Berechtigungskonzept, Phase 0).
+    from app.core import user_access
+
+    return user_access
+
+
+def _access_guard():
+    # Lazy: access_guard importiert access_service und PdvmDatabase (Berechtigungskonzept, Phase 1).
+    from app.core import access_guard
+
+    return access_guard
+
+
 def _text_templates():
     # Lazy: text_template_service importiert diesen Gateway.
     from app.core import text_template_service
@@ -135,6 +149,13 @@ async def update_record_central(
             table=table_name, uid=uid_obj, new_daten=daten, gcs=gcs, actor_user_uid=actor_user_uid,
             system_pool=resolved_system_pool, mandant_pool=resolved_mandant_pool,
         )
+    if gcs is not None and _user_access().is_user_table(table_name):
+        old_row = await db.get_by_uid(uid_obj)
+        _user_access().guard_user_update(gcs, uid_obj, (old_row or {}).get("daten"), daten)
+    if gcs is not None and _access_guard().is_watched(table_name):
+        old_row = await db.get_by_uid(uid_obj)
+        daten = await _access_guard().guard_write(
+            table=table_name, uid=uid_obj, new_daten=daten, old_daten=(old_row or {}).get("daten"), gcs=gcs)
     resolved_actor_user_uid, resolved_actor_ip = resolve_actor_context(
         gcs=gcs,
         actor_user_uid=actor_user_uid,
@@ -160,6 +181,8 @@ async def update_record_central(
             table=table_name, uid=uid_obj, daten=daten,
             system_pool=resolved_system_pool, mandant_pool=resolved_mandant_pool,
         )
+    if result is not None:
+        _access_guard().after_write(table_name)
     return result
 
 
@@ -213,6 +236,10 @@ async def create_record_central(
             table=table_name, uid=uid_obj, new_daten=daten, gcs=gcs, actor_user_uid=actor_user_uid,
             system_pool=resolved_system_pool, mandant_pool=resolved_mandant_pool,
         )
+    if gcs is not None and _user_access().is_user_table(table_name):
+        daten = _user_access().prepare_new_user(gcs, daten)
+    if gcs is not None and _access_guard().is_watched(table_name):
+        daten = await _access_guard().guard_write(table=table_name, uid=uid_obj, new_daten=daten, old_daten=None, gcs=gcs)
 
     created = await db.create(
         uid=uid_obj,
@@ -232,6 +259,7 @@ async def create_record_central(
             table=table_name, uid=uid_obj, daten=daten,
             system_pool=resolved_system_pool, mandant_pool=resolved_mandant_pool,
         )
+    _access_guard().after_write(table_name)
     return created
 
 
@@ -262,4 +290,10 @@ async def delete_record_central(
     uid_obj = uid if isinstance(uid, uuid.UUID) else uuid.UUID(str(uid))
     if _is_icon_table(table_name):
         await _icons().guard_delete(gcs=gcs)
-    return await db.delete(uid_obj, soft_delete=soft_delete)
+    if gcs is not None and _user_access().is_user_table(table_name):
+        old_row = await db.get_by_uid(uid_obj)
+        _user_access().guard_user_delete(gcs, uid_obj, (old_row or {}).get("daten"))
+    _access_guard().guard_delete(gcs, table_name)
+    result = await db.delete(uid_obj, soft_delete=soft_delete)
+    _access_guard().after_write(table_name)
+    return result

@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { accessAPI } from '../api/client';
 
 export interface User {
   uid: string;
@@ -54,21 +55,22 @@ function parseSecurityRoles(userData: any): Set<string> {
     else if (typeof raw === 'string') raw.split(',').forEach(addToken);
   };
 
-  // Gleiche Quellen wie das Backend (security._normalized_security_roles): SECURITY, PERMISSIONS.ROLES, SETTINGS.MODE
-  const security = userData?.SECURITY;
-  if (security && typeof security === 'object') {
-    addToken((security as any).ROLE);
-    addList((security as any).ROLES);
-    const isAdminRaw = (security as any).IS_ADMIN;
-    if ([true, 1, '1', 'true', 'TRUE'].includes(isAdminRaw as any)) {
-      roles.add('admin');
-    }
-  }
+  // Einzige Rollenquelle wie im Backend (security._normalized_security_roles): PERMISSIONS.ROLES
   const permissions = userData?.PERMISSIONS;
   if (permissions && typeof permissions === 'object') addList((permissions as any).ROLES);
-  addToken(userData?.SETTINGS?.MODE);
 
   return roles;
+}
+
+function userWithRoles(user: User, roleList: string[]): User {
+  const roleSet = new Set(roleList.map(normalizeRoleToken).filter(Boolean));
+  return {
+    ...user,
+    roles: Array.from(roleSet),
+    isAdmin: roleSet.has('admin') || roleSet.has('superadmin'),
+    isDevelop: roleSet.has('develop') || roleSet.has('developer'),
+    isSuperadmin: roleSet.has('superadmin'),
+  };
 }
 
 function parseUserFromStoredUserData(userData: any): User {
@@ -175,6 +177,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem('currentMandant', JSON.stringify(mandant));
     setCurrentMandant(mandant);
   }, []);
+
+  // Rollen im angemeldeten Mandanten (Systemrollen + Mandantenrollen) vom Server: das Login-Token kennt den Mandanten noch nicht
+  const mandantUid = currentMandant?.uid || null;
+  useEffect(() => {
+    if (!token || !mandantUid) return;
+    let cancelled = false;
+    accessAPI
+      .me()
+      .then((access) => {
+        if (!cancelled) setCurrentUser((prev) => (prev ? userWithRoles(prev, access.roles) : prev));
+      })
+      .catch(() => {
+        /* ohne Antwort gelten die Rollen aus dem Login */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, mandantUid]);
 
   const canReleaseValidate = !!(currentUser?.isAdmin || currentUser?.isDevelop);
   const canReleaseApply = !!currentUser?.isAdmin;

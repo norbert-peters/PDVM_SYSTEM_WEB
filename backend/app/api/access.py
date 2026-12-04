@@ -1,0 +1,66 @@
+"""
+Zugriff und Mitglieder API (Berechtigungskonzept Phase 1)
+
+- GET  /api/access/me                 wirksame Rollen, Rechte und Modus der Sitzung (Frontend)
+- GET  /api/access/members            Mitglieder des angemeldeten Mandanten (Recht admin.benutzer)
+- POST /api/access/members/add        bestehenden Benutzer per E-Mail zum Mandanten hinzufuegen
+- PUT  /api/access/members/{uid}      Mandantenrollen und Profile eines Mitglieds setzen
+
+Pruefungen und Schreibzugriffe liegen in `access_service`, `mandant_member_service` und am zentralen Gateway.
+"""
+from typing import List
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from app.api.gcs import get_gcs_instance
+from app.core import access_service, mandant_member_service
+
+router = APIRouter()
+
+
+class AddMemberRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=320)
+
+
+class MemberRightsRequest(BaseModel):
+    roles: List[str] = Field(default_factory=list)
+    profiles: List[str] = Field(default_factory=list)
+
+
+@router.get("/me")
+async def get_my_access(gcs=Depends(get_gcs_instance)):
+    snapshot = await access_service.get_access(gcs)
+    return {
+        "mandant": snapshot.mandant,
+        "roles": sorted(snapshot.roles),
+        "system_roles": sorted(snapshot.system_roles),
+        "mandant_roles": sorted(snapshot.mandant_roles),
+        "rights": dict(sorted(snapshot.rights.items())),
+        "unrestricted": snapshot.unrestricted,
+        "mode": snapshot.mode,
+        "legacy": snapshot.legacy,
+    }
+
+
+@router.get("/members")
+async def get_members(gcs=Depends(get_gcs_instance)):
+    return await mandant_member_service.list_members(gcs)
+
+
+@router.post("/members/add")
+async def add_member(payload: AddMemberRequest, gcs=Depends(get_gcs_instance)):
+    try:
+        return await mandant_member_service.add_user_by_email(gcs, payload.email)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.put("/members/{user_uid}")
+async def put_member_rights(user_uid: str, payload: MemberRightsRequest, gcs=Depends(get_gcs_instance)):
+    try:
+        return await mandant_member_service.save_member_rights(gcs, user_uid, payload.roles, payload.profiles)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc).strip("'\""))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))

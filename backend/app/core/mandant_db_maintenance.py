@@ -923,18 +923,19 @@ async def run_auth_maintenance(auth_pool: asyncpg.Pool) -> Dict[str, Any]:
             logger.error(f"❌ Fehler bei Auth-Tabelle {history_table}: {e}")
             stats['errors'].append(f"{history_table}: {e}")
 
-        # Gespeicherte Zugangsdaten (verschluesselt, siehe credential_service) in der auth-DB sicherstellen.
-        credentials_table = "asy_credentials"
-        try:
-            if not await temp_maintenance._table_exists(conn, credentials_table):
-                await temp_maintenance._create_pdvm_table(conn, credentials_table)
-                stats['tables_created'].append(credentials_table)
-                logger.info("Auth-Tabelle %s erstellt", credentials_table)
-            elif await temp_maintenance._verify_and_fix_columns(conn, credentials_table):
-                stats['tables_updated'].append(credentials_table)
-        except Exception as e:
-            logger.error("Fehler bei Auth-Tabelle %s: %s", credentials_table, e)
-            stats['errors'].append(f"{credentials_table}: {e}")
+        # Gespeicherte Zugangsdaten (verschluesselt, siehe credential_service) und Benutzerrechte je Mandant
+        # (asy_rechte, Berechtigungskonzept) in der auth-DB sicherstellen.
+        for credentials_table in ("asy_credentials", "asy_rechte"):
+            try:
+                if not await temp_maintenance._table_exists(conn, credentials_table):
+                    await temp_maintenance._create_pdvm_table(conn, credentials_table)
+                    stats['tables_created'].append(credentials_table)
+                    logger.info("Auth-Tabelle %s erstellt", credentials_table)
+                elif await temp_maintenance._verify_and_fix_columns(conn, credentials_table):
+                    stats['tables_updated'].append(credentials_table)
+            except Exception as e:
+                logger.error("Fehler bei Auth-Tabelle %s: %s", credentials_table, e)
+                stats['errors'].append(f"{credentials_table}: {e}")
 
         all_public_tables = await temp_maintenance._get_public_tables(conn)
         link_uid_cols_added = await temp_maintenance._ensure_link_uid_columns(conn, all_public_tables)

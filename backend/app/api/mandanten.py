@@ -373,6 +373,18 @@ async def select_mandant(
         logger.info(f"✅ GCS-Session erstellt für User {user_id}, Mandant {mandant['name']}")
         logger.info(f"   Stichtag: {gcs.stichtag}")
 
+        # Wirksamen Zugriff (Rollen im Mandanten, Rechte, Profile) einmalig bilden; ein Fehler blockiert die Anmeldung nicht
+        try:
+            from app.core import access_service
+
+            copied_profiles = await access_service.ensure_mandant_profiles(
+                system_pool=gcs._system_pool, mandant_pool=gcs._mandant_pool, mandant_uid=mandant_id)
+            if copied_profiles:
+                logger.info(f"✅ Zugriffsprofile in Mandant übernommen: {copied_profiles}")
+            await access_service.get_access(gcs, force=True)
+        except Exception as access_exc:
+            logger.warning(f"⚠️ Zugriff der Sitzung konnte nicht gebildet werden: {access_exc}")
+
         # Systemvorlagen (Texte) einmalig in den Mandanten uebernehmen; ein Fehler darf die Anmeldung nicht blockieren.
         try:
             from app.core.text_template_service import ensure_mandant_templates

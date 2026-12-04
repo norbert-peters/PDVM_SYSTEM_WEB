@@ -32,7 +32,7 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 from app.core.central_write_service import create_record_central, update_record_central
 from app.core.i18n_policy import DEFAULT_LANGUAGE_FALLBACK, normalize_language
 from app.core.pdvm_datenbank import PdvmDatabase
-from app.core.security import normalized_roles
+from app.core.security import session_roles
 
 SYSTEM_TABLE = "sys_textvorlagen"
 MANDANT_TABLE = "msy_textvorlagen"
@@ -312,8 +312,7 @@ def render_message(template: TemplateRow, language: str, variables: Dict[str, An
 
 
 def _roles_of(gcs: Any) -> Set[str]:
-    benutzer = getattr(gcs, "benutzer", None)
-    return normalized_roles(getattr(benutzer, "data", None))
+    return session_roles(gcs)
 
 
 def _actor_label(gcs: Any, actor_user_uid: Any) -> str:

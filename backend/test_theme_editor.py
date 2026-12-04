@@ -64,9 +64,11 @@ def run(coro):
 def test_overlay_role_is_read_from_permissions_roles_and_independent_of_admin():
     with_role = {"user_data": {"PERMISSIONS": {"ROLES": ["admin", "overlay"]}}}
     admin_only = {"user_data": {"PERMISSIONS": {"ROLES": ["admin"]}}}
-    csv_role = {"user_data": {"SECURITY": {"ROLES": "user, Overlay"}}}
+    csv_role = {"user_data": {"PERMISSIONS": {"ROLES": "user, Overlay"}}}
+    old_source = {"user_data": {"SECURITY": {"ROLES": "user, Overlay"}, "SETTINGS": {"MODE": "overlay"}}}
     assert security.has_overlay_rights(with_role) is True
     assert security.has_overlay_rights(csv_role) is True
+    assert security.has_overlay_rights(old_source) is False  # SECURITY.ROLES/SETTINGS.MODE zaehlen nicht mehr
     assert security.has_overlay_rights(admin_only) is False
     assert security.has_overlay_rights({}) is False
 

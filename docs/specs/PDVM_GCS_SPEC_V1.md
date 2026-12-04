@@ -128,6 +128,7 @@ Alle Caches leben nur in der Session (kein Persistieren, Ende mit Logout/Idle):
 | `_pdvm_dropdown_cache` | Datensätze aus `sys_dropdowndaten` je Tabelle/UID/Sprache | `dropdown_service` |
 | `_control_template_555_cache` | Template 555 aus `sys_control_dict` (`get_control_template_555_cache()` liefert eine Kopie) | `control_dict_service` |
 | `_pdvm_control_dict_cache` (+ Statistik) | aufgelöste Control-Listen je Tabelle/Edit-Typ/Frame | `control_dict_service` |
+| `access` (`AccessSnapshot`) | wirksamer Zugriff der Sitzung: Rollen (System + Mandant), Rechte je Stufe, Profil-Berechtigungen, `ACCESS_MODE`; gebildet bei der Mandantenwahl, höchstens 60 s alt, Neubildung nach jeder Änderung an Rollen, Rechten, Profilen oder Benutzerrechten (`invalidate_access`) | `access_service`, `security.session_roles`, `GET /api/access/me` |
 
 Der Stichtag-Wechsel invalidiert aktuell keine Caches; es werden nur Rohdaten gecacht, abgeleitete Ergebnisse sind stichtagsabhängig und müssen vom Nutzer des Caches projiziert werden.
 

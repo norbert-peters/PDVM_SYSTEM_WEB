@@ -1,0 +1,219 @@
+# PDVM Berechtigungskonzept – Umsetzungskonzept V1
+
+Status: **Konzept zur Freigabe** (2026-12-03), nichts umgesetzt. Es ersetzt den Entwurf `PDVM_BERECHTIGUNGEN_ENTWURF_V1.md` (Befunde und Abwägung dort bleiben gültig). Nach Freigabe: Regel 1.26 in `ARCHITECTURE_RULES.md` und Umsetzung phasenweise wie beim Icon-System (`PDVM_ICONS_SPEC_V1.md`).
+
+## 1. Festlegungen
+
+| Nr. | Entscheidung | Folge im Konzept |
+|---|---|---|
+| E1 | `admin` gilt immer für den **angemeldeten Mandanten** und kann weitere `admin` zum Mandanten ernennen. | Mandantenrollen liegen je Benutzer und Mandant (`asy_rechte`), nicht mehr im Benutzersatz. |
+| E2 | **Rechteschlüssel** mit zwei Stufen: „nur lesen“ (`r`) und „Zugriff“ (`w` = ändern, anlegen, löschen). | Katalog `sys_rechte`; Menüpunkte, Tabellen und Aktionen verweisen auf Schlüssel. |
+| E3 | **Tabelle ohne Eintrag ist gesperrt.** | Zugriff auf Fachtabellen nur über einen Rechteschlüssel, der die Tabelle benennt. |
+| E4 | Datenzugriff ist **historisch**: Person bis 31.03. in Abteilung A, ab 01.04. in C; wer A lesen darf, sieht sie nur zu Stichtagen < 01.04. Mehrere Abteilungen und weitere Ordnungsbegriffe, getrennt nach lesen/schreiben. | **Zugriffsprofile** (per UID zugeordnet) mit Datenbereichen; zeitabhängiger Index `msy_zugriff` (Abschnitt 5). |
+| E5 | Startmenü kann **je Mandant** abweichen; `MEINEAPPS` entfällt ersatzlos. | `asy_mandanten.CONFIG.START_MENU`; Anwendungen und deren Menüs kommen aus dem Katalog. |
+| E6 | Versetzung (Dimensionswert ändern) nur mit eigenem Recht `<schlüssel>.versetzen`. | Teil des Schreib-Guards. |
+| E7 | Satz ohne Wert in einer Dimension zum Stichtag: nur für Benutzer sichtbar, die in dieser Dimension **nicht eingeschränkt** sind. | Folgt aus der Abfrage (kein Indexeintrag, kein Treffer). |
+| E8 | Abhängige Tabellen (Finanzdaten einer Person) **erben** den Datenbereich der Person, zeitabhängig. | Indexzeilen der Kinder werden beim Speichern der Person abgeleitet. |
+| E9 | Admin legt neue Benutzer an und kann bestehende per E-Mail zum eigenen Mandanten hinzufügen. | Dienst `mandant_member_service`; Guard (Abschnitt 6). |
+| E10 | `sec_id` bleibt in Version 1 **reserviert und ungenutzt**. | Keine Änderung an der Spalte. |
+| E11 | Annahmen ohne Widerspruch: Rechteänderungen wirken nach höchstens 60 s; `superadmin` wird nirgends eingeschränkt (auch nicht durch Mandantensperre einer Anwendung). | Abschnitt 4. |
+
+## 2. Begriffe
+
+| Begriff | Bedeutung |
+|---|---|
+| **Rolle** | Kennzeichen einer Person oder Funktion, **nicht** der Detailzugriff: `superadmin`, `develop`, `overlay`, `vorlagen`, `delmand` (Systemrollen, global) und `admin` (Mandantenrolle). Eine Rolle kann implizite Rechte tragen (`develop` → `system.*`). |
+| **Recht** | Schlüssel `<bereich>.<funktion>` mit Stufe `r` oder `w`. Anwendungen sind Rechte (`app.personalwesen`), Tabellen hängen an Rechten, Menüpunkte verweisen auf Rechte. |
+| **Dimension** | Ordnungsbegriff einer Tabelle, z. B. `ABTEILUNG` (Quellfeld `PERSDATEN.ABTEILUNG`). Werte sind zeitabhängig. |
+| **Datenbereich** | Einschränkung einer Berechtigung auf Werte von Dimensionen: `ABTEILUNG ∈ {A, B}` und `STANDORT ∈ {Ulm}`. |
+| **Zugriffsprofil** | Benanntes Bündel aus Berechtigungen (Recht + Stufe + optional Datenbereich). Wird je Benutzer und Mandant per UID zugeordnet. |
+
+Auswertung: Ein Benutzer hat die **Vereinigung** aller Berechtigungen seiner Profile und der Rollenrechte. Innerhalb einer Berechtigung gilt für Dimensionen **UND**, innerhalb einer Dimension **ODER** (`Abteilung ∈ {A,B} UND Standort ∈ {Ulm}`). Mehrere Berechtigungen wirken als **ODER**. Es gibt keine Verbote (nur Freigaben); „gesperrt“ ist der Normalzustand.
+
+## 3. Datenmodell
+
+Alle Tabellen folgen dem Standardschema und den Basissätzen 000/555/666 (Regeln 1.12/1.13), Controls nach 1.10, Texte DE/EN nach 1.16–1.19. Ausnahme: `msy_zugriff` (Abschnitt 5.1).
+
+| Tabelle (DB) | Zweck | Wesentliche Felder |
+|---|---|---|
+| `sys_rechte` (pdvm_system) | Rechtekatalog | `ROOT.KEY`, `ROOT.KIND` (`app`/`funktion`/`daten`), `ROOT.TABLES` (Tabellen, die an dem Recht hängen), `ROOT.ACTIVE`, `DE-DE`/`EN-US` Bezeichnung |
+| `sys_rollen` (pdvm_system) | Rollenkatalog | `ROOT.KEY`, `ROOT.SCOPE` (`system`/`mandant`), `ROOT.DELEGABLE_BY` (Rollen, die sie vergeben dürfen), `ROOT.RIGHTS` (implizite Rechte mit Stufe), Bezeichnung DE/EN |
+| `sys_dimensionen` (pdvm_system) | Ordnungsbegriffe | `ROOT.KEY`, `TABLES`: je Tabelle `PATH` (Quellfeld) und optional `INHERIT` (`FROM_TABLE`, `VIA_PATH`), `ROOT.VALUES_SOURCE` (Dropdown-Quelle für Werte und Bereiche), Bezeichnung |
+| `sys_anwendungsdaten` (pdvm_system) | Anwendungskatalog | `ROOT.KEY` (= `app_name` klein = App-Icon-Schlüssel), `ROOT.MENU` (Menü-GUID), `ROOT.RIGHT` (`app.<key>`), `ROOT.ACTIVE`, `ROOT.DEFAULT_ENABLED`, `ROOT.SORT`, Bezeichnung |
+| `sys_zugriffsprofile` (pdvm_system) | Profilvorlagen (Standard-Admin, Standard-Benutzer) | wie Mandantenprofil; werden beim Anlegen eines Mandanten kopiert (Muster Textvorlagen, Regel 1.24) |
+| `msy_security` (Mandanten-DB) | **Zugriffsprofile des Mandanten** (ersetzt die bisherigen Tabellen-ACL-Sätze, die leer sind) | `ROOT.KEY`, `ROOT.SOURCE_TEMPLATE`; `GRANTS`: je Eintrag `RIGHT`, `LEVEL` (`r`/`w`), `SCOPE` (`{DIMENSION: [Werte]}` mit optionalen Bereichen `{FROM, TO}`) |
+| `asy_rechte` (auth) | **Benutzer × Mandant** | UID = UUIDv5(Benutzer, Mandant) (Direktzugriff), `ROOT.USER`, `ROOT.MANDANT`, Gruppe `ACCESS` mit `ROLES` (Mandantenrollen) und `PROFILES` (UIDs aus `msy_security`), `ROOT.ACTIVE` |
+| `asy_mandanten` (auth) | Mandantenfreigabe | `CONFIG.APPS` (`{key: true/false}`, fehlend = `DEFAULT_ENABLED`), `CONFIG.START_MENU` (Menü-GUID, sonst Standard), `CONFIG.ACCESS_MODE` (`off`/`audit`/`enforce`) |
+| `asy_benutzer` (auth) | Identität | `PERMISSIONS.ROLES` nur noch **Systemrollen**; `MANDANTEN.LIST` bleibt die Zulassung zum Mandanten (E0). `MEINEAPPS`, `SETTINGS.MODE` und `SECURITY.ROLE(S)` entfallen als Rechtequelle |
+
+Beispiel Profil (`msy_security`):
+
+```json
+{"ROOT": {"KEY": "personal-abteilung-ab", "KIND": "PROFILE"},
+ "GRANTS": {
+   "g1": {"RIGHT": "app.personalwesen", "LEVEL": "r"},
+   "g2": {"RIGHT": "personal.stamm",    "LEVEL": "r", "SCOPE": {"ABTEILUNG": ["A", "B"]}},
+   "g3": {"RIGHT": "personal.stamm",    "LEVEL": "w", "SCOPE": {"ABTEILUNG": ["A"]}},
+   "g4": {"RIGHT": "personal.gehalt",   "LEVEL": "r", "SCOPE": {"ABTEILUNG": [{"FROM": "C", "TO": "F"}]}}}}
+```
+
+Startwerte der Kataloge (Seed): Rechte `app.<key>` je Anwendung, `admin.benutzer`, `admin.profile`, `personal.stamm` (+ `.versetzen`), `personal.finanzen`, `system.tabellen` (nur `develop`), `design.mandant` (Rolle `overlay`), `vorlagen.system`/`vorlagen.mandant`. Welche Tabelle an welchem Recht hängt, wird in Phase 1 als Liste abgestimmt (Prüfpunkt P1-A).
+
+## 4. Auswertung und Durchsetzung
+
+### 4.1 Wirksamer Zugriff (Snapshot)
+
+Beim Mandantenwechsel einmalig `access_service.build_access(gcs)`:
+
+1. `asy_rechte` (ein Direktzugriff), Profile per `uid = ANY` aus `msy_security`, Rollen aus dem Katalog (Cache).
+2. Ergebnis in der GCS-Session: `roles`, `rights` (`{key: 'r'|'w'}`), `grants` je Recht (Liste der Datenbereiche je Stufe, Bereiche gegen die Dimensionswerte **aufgelöst**), `apps` (Rechte `app.*`), Versionsstand.
+3. `superadmin`: Marker `unrestricted`, keine Auflösung, kein Filter.
+4. Aktualität: jede Änderung an Rollen, Profilen, `asy_rechte`, Mandantenfreigabe erhöht eine Versionszahl (Muster `invalidate_icon_cache`); die Session vergleicht höchstens alle 60 s (eine Leseabfrage auf die Versionszeile). Kein Neuanmelden nötig.
+
+Kosten: ≤ 3 Abfragen je Mandantenwechsel; je Anfrage nur Mengen-/Wörterbuchzugriffe im Speicher.
+
+### 4.2 Prüfstellen
+
+| Ebene | Prüfung | Stelle |
+|---|---|---|
+| E0 | Mandant erreichbar, Benutzer in `MANDANTEN.LIST`, `IS_ALLOWED` | vorhanden (`mandant_access`) |
+| E1 Anwendung | Katalog aktiv ∧ `CONFIG.APPS` ∧ Benutzerrecht `app.<key>` ≥ `r` | Startmenü (`open_app_menu`-Einträge) und `GET /menu/app/{name}` |
+| E2 Menüpunkt | `roles` (any-of, bestehend) **und** `right` + `level` (neu); sind beide gesetzt, müssen beide erfüllt sein; Zweige ohne sichtbare Kinder entfallen | `menu.filter_menu_group_*` (serverseitig) |
+| E3 Tabelle/Dialog | Tabelle → Recht (aus `sys_rechte.TABLES`) → Stufe des Benutzers; keine Zuordnung = **gesperrt**; optional `RIGHT` am Dialogsatz für tabellenübergreifende Dialoge | **eine** Dependency/Funktion `access_service.require_table(gcs, table, level)` in Dialog-, View-, Frame-, Aktions- und Schreibwegen; `ensure_frame_access` ruft sie auf |
+| E4 Datensatz | Datenbereich über `msy_zugriff` (Abschnitt 5) | SQL-Bedingung beim Lesen, Guard beim Schreiben |
+
+**Einstiegspunkte statt interner Lesezugriffe:** E3/E4 gelten an den Benutzereinstiegen (Dialog/View/Frame/Aktion/Schreiben). Interne Dienste (Katalog, Dropdown-Auflösung, Seed, Wartung) lesen weiter ohne Prüfung; sie übergeben den Zugriffskontext nicht. Ein Architekturtest stellt sicher, dass die Einstiegsrouter den Kontext übergeben.
+
+**Menü-Editor:** `right` (Dropdown aus `sys_rechte`) und `level` (`r`/`w`) kommen als Felder an den Menüeintrag; `roles` bleibt (Regel 2.2).
+
+**UI:** Die Dialogdefinition liefert `meta.access_level` je Tabelle. Bei `r` blendet das Frontend Speichern/Neu/Löschen aus und setzt Felder auf schreibgeschützt (vorhandener Mechanismus); maßgeblich bleibt die Serverprüfung (403).
+
+**Beobachtungsmodus:** `CONFIG.ACCESS_MODE` je Mandant: `off` (heute), `audit` (Verstöße werden protokolliert, nichts blockiert), `enforce`. Die Einführung läuft `audit` → Auswertung → `enforce`. `superadmin` ist immer ausgenommen.
+
+## 5. Datenbereich: historischer Zugriff
+
+### 5.1 Index `msy_zugriff`
+
+Die Personendaten sind zeitabhängig (`{"1001.0": "A", "2026091.0": "C"}`); ein Fachwert im JSON ist nicht indizierbar, und eine einzelne `sec_id` kann keinen Verlauf abbilden. Deshalb ein **abgeleiteter, jederzeit rekonstruierbarer Index** je Mandanten-DB:
+
+| Spalte | Typ | Inhalt |
+|---|---|---|
+| `tabelle` | text | Fachtabelle |
+| `uid` | uuid | Satz (`link_uid` des aktuellen Satzes) |
+| `dim` | text | Dimension (`ABTEILUNG`) |
+| `wert` | text | Wert |
+| `von` / `bis` | timestamp | gültig ab (einschließlich) / bis (ausschließlich), offen = `9999-12-31 23:59:59` (Regel 1.15) |
+
+Primärschlüssel `(tabelle, uid, dim, wert, von)`; Index `(tabelle, dim, wert, bis, von) INCLUDE (uid)`. **Dokumentierte Ausnahme** vom Standardschema (technische Tabelle, ohne `daten`/`gilt_bis`-Spalten), angelegt durch `mandant_db_maintenance` und `pdvm_mandant_provisioning`; überlappende Intervalle sind erlaubt (mehrere Abteilungen gleichzeitig).
+
+Beispiel Person: `ABTEILUNG`: A von 1001 bis 01.04.2026, C ab 01.04.2026 ergibt zwei Zeilen `(…, ABTEILUNG, A, 1001, 2026-04-01)` und `(…, ABTEILUNG, C, 2026-04-01, 9999)`.
+
+### 5.2 Pflege (Schreibweg)
+
+- Hook im zentralen Schreibweg (`central_write_service`, `after_write`) für Tabellen mit Dimension in `sys_dimensionen`: Zeitreihe des Quellfelds lesen, Intervalle bilden, Zeilen der `(tabelle, uid, dim)` **in derselben Transaktion** ersetzen. Aufwand: proportional zur Zahl der Zeitpunkte (typisch < 20 Zeilen), nur bei Änderung der Reihe (Vergleich mit dem Alt-Stand).
+- **Vererbung (E8):** Hat eine Dimension `INHERIT` (Kindtabelle verweist zeitabhängig per GUID auf die Person), schreibt der Hook beim Speichern der **Person** auch die Zeilen der Kinder: Schnittmenge aus Gültigkeit des Verweises und Intervallen der Person. Wird ein Kind von mehreren Personen referenziert, gilt die Vereinigung. Kinder ohne Verweis haben keine Zeilen und sind für eingeschränkte Benutzer unsichtbar, bis sie verknüpft sind.
+- **Nicht über den Gateway geschriebene Pfade** erhalten den Aufruf des Indexdienstes ausdrücklich: `release_service`, `import_data_service`, `mandant_db_maintenance` (UID-Umschlüsselung nimmt die Indexzeilen mit), Seeds.
+- Werkzeuge: `rebuild_zugriff_index_v1.py` (Neuaufbau je Tabelle, Dry-Run Standard) und `check_zugriff_index_v1.py` (Vergleich Index ↔ Daten, Exit-Code 1 bei Abweichung). Der Index ist abgeleitet: ein Verlust ist nur ein Neuaufbau.
+
+### 5.3 Lesen
+
+`access_service.row_filter(gcs, table, level)` liefert `(sql, params)` für die Berechtigungen mit dem Recht der Tabelle (Stufe ≥ `level`):
+
+```sql
+AND ( t.uid IN (SELECT z.uid FROM msy_zugriff z
+                WHERE z.tabelle = $1 AND z.dim = 'ABTEILUNG' AND z.wert = ANY($2)
+                  AND z.von <= $s AND z.bis > $s)
+      AND t.uid IN (SELECT ... dim 'STANDORT' ...)       -- UND über Dimensionen
+    OR  <nächste Berechtigung> )                          -- ODER über Berechtigungen
+```
+
+- `$s` ist der **Stichtag der Sitzung** (`gcs.stichtag`): Der A-Benutzer sieht die Person bei Stichtag 31.03., nicht bei 01.04.
+- Gleiche Dimensionsmengen mehrerer Berechtigungen werden vor dem Bau vereinigt; unbeschränkte Berechtigung (kein `SCOPE`) → **keine** Bedingung, keine Kosten.
+- Einstieg: `PdvmDatabase.get_all(...)` nimmt `access=` (Fragment + Parameter, es kann bereits `params`); `get_by_uid` prüft denselben Ausdruck für einen Satz (ein indizierter Zugriff). Der View-Service übergibt ihn (SQL statt Filtern im Speicher, Paging bleibt korrekt).
+
+### 5.4 Schreiben
+
+1. Tabellenstufe `w` (E3) und Datenbereich `w` für den **bestehenden** Satz zum Stichtag (derselbe Ausdruck, Stufe `w`).
+2. **Neuanlage:** Der neue Satz muss nach dem Speichern im eigenen Schreibbereich liegen (Indexzeilen aus den neuen Daten berechnen und gegen den Bereich prüfen), sonst 403.
+3. **Versetzung (E6):** Ändert die Anfrage die Zeitreihe einer Dimension (Wert oder Wechseldatum), ist das Recht `<schlüssel>.versetzen` (Stufe `w`) nötig; ohne dieses Recht darf die Reihe unverändert bleiben.
+4. Bei `ACCESS_MODE=audit` wird nur protokolliert.
+
+### 5.5 Performance (Zielwerte, in Phase 4 gemessen)
+
+| Vorgang | Ziel |
+|---|---|
+| Mandantenwechsel | + ≤ 20 ms, ≤ 3 Abfragen |
+| Anfrage ohne Datenbereich | < 1 ms Mehraufwand (Speicher) |
+| Liste mit Datenbereich (100 000 Personen, 2 Dimensionen, 3 Intervalle je Person) | ≤ 20 % über der ungefilterten Abfrage |
+| Speichern einer Person | + ≤ 10 ms (Indexpflege in der Transaktion) |
+| Indexgröße | ≈ Personen × Dimensionen × Intervalle Zeilen (< 100 Byte je Zeile) |
+
+Spätere Optimierung: Bereichsspalte `tsrange` mit GiST (`btree_gist`) statt `von/bis`, wenn die Historienlänge je Wert wächst.
+
+## 6. Delegation und Verwaltung
+
+- **Admin-Sichtbarkeit (A5):** Die Benutzerliste des Admins besteht aus Benutzern mit Eintrag `MANDANTEN.LIST ∋ aktueller Mandant` (vorhandener GIN-Index auf `daten`), die Rechte aus `asy_rechte` dieses Mandanten.
+- **Schreib-Guard** (am Gateway, Muster `icon_service.guard_write`) für `asy_rechte`, `asy_benutzer`, `msy_security` (Profile), `asy_mandanten`:
+
+| Wer | darf |
+|---|---|
+| `superadmin` | alles |
+| `admin` (im Mandanten) | `asy_rechte` **des eigenen Mandanten**: Mandantenrollen aus dem Katalog mit `DELEGABLE_BY ∋ admin` (also auch `admin`), Profile des eigenen Mandanten zuordnen; Profile des eigenen Mandanten pflegen; neue Benutzer anlegen (mit `MANDANTEN.LIST = [eigener Mandant]`); bestehende Benutzer per E-Mail zum eigenen Mandanten hinzufügen (`mandant_member_service`, Antwort nur „hinzugefügt/nicht gefunden“). **Nicht:** Systemrollen, `PERMISSIONS.ROLES`, fremde Mandanten in `MANDANTEN.LIST`, `CONFIG.APPS`, `CONFIG.START_MENU`, den **letzten** `admin` des Mandanten entfernen |
+| alle anderen | nichts |
+
+- Rechte, die ein Admin vergibt, darf er nur aus seinen **eigenen** wirksamen Rechten bilden (keine Rechteerweiterung über den eigenen Umfang): Profile mit Berechtigungen, die über die des Admins hinausgehen, kann er nicht anlegen oder zuordnen.
+- Protokoll: Änderungen laufen über die vorhandene Änderungshistorie (Benutzer, Mandant, Zeit).
+
+## 7. Migration (`migrate_access_v1.py`, Dry-Run Standard, Backup und Snapshot Pflicht)
+
+1. Tabellen und Kataloge anlegen und seeden (Basissätze, I18N-Konfiguration, Regeln für Provisionierung).
+2. Rollen aufteilen: `PERMISSIONS.ROLES` behält die Systemrollen; `admin` und Fachrollen wandern je Mandant nach `asy_rechte.ROLES`. Der Lauf **meldet Abweichungen** (z. B. `SETTINGS.MODE=admin` ohne Rolle, `man_admin`, `develop`/`developer`, `OVERLAY` in Großschreibung) und ändert sie erst nach Bestätigung.
+3. `MEINEAPPS` → Rechte: je Benutzer die Anwendungen mit nicht leerem `MENU` → Profil `Migration Apps: <Liste>` je Mandant (gleiche Mengen teilen ein Profil), Zuordnung in `asy_rechte`. Das häufigste `MEINEAPPS.START.MENU` wird `CONFIG.START_MENU`, die Menü-GUIDs der Anwendungen wandern nach `sys_anwendungsdaten.MENU`.
+4. `CONFIG.APPS` aller Mandanten mit `true` für die bisher genutzten Anwendungen; `ACCESS_MODE = audit`.
+5. `MEINEAPPS` und `SETTINGS.MODE` aus den Benutzersätzen erst entfernen, wenn Phase 2 im Betrieb bestätigt ist (eigener Schritt).
+6. Rückweg: Backup (`backup_all_databases.ps1`), Snapshot der geänderten Sätze, Wiederholung ändert nichts.
+
+## 8. Phasen
+
+Stand: **Phase 0 und Phase 1 umgesetzt (2026-12-04)**.
+
+- **Phase 0** (2026-12-03): Rollenquelle, Zugriff auf Benutzersätze (`user_access`), Benutzerliste des Admins je Mandant, `AccessDeniedError` → 403.
+- **Phase 1** (2026-12-04): Tabellen `sys_rechte`, `sys_rollen`, `sys_dimensionen`, `sys_zugriffsprofile`, `asy_rechte` (Gruppe `ACCESS` mit `ROLES`, `PROFILES`) und Profile in `msy_security` (`access_records`, `seed_access_v1.py`); `access_service` mit Snapshot in `gcs.access` (Rollen im Mandanten, Rechte, Profile, 60 s, Rückfall auf `PERMISSIONS.ROLES`), `get_current_user` und `security.session_roles` liefern die wirksamen Rollen, Frontend über `GET /api/access/me`; Schreib-Guard `access_guard` (Delegation durch den admin, eigene Rechte als Grenze, letzter admin), `mandant_member_service` und `/api/access/members`; Profilvorlagen werden bei der Mandantenwahl kopiert; neue Benutzer ohne Passwort (Aktivierung durch den admin über `user.password_reset`, „Passwort vergessen“ ohne Versand für nicht aktivierte Konten); Migration `migrate_access_v1.py` mit Paritätsprüfung (in `pdvm_system`/`auth` und den Mandanten-DBs angewandt: 9 Rechtesätze, `PERMISSIONS.ROLES` nur noch Systemrollen, `ACCESS_MODE=audit`). `MEINEAPPS` bleibt bis Phase 2 unverändert in Gebrauch. Prüfpunkt P1-A: Die Zuordnung Tabelle → Recht steht als Vorschlag im Seed (`sys_rechte.ROOT.TABLES`, Liste in `seed_access_v1.py`), wird erst in Phase 3 durchgesetzt. Offen in Phase 1: Ausgabe „nicht aktiviert“ als Spalte/Status in der Benutzerliste (kommt mit den Verwaltungsdialogen, Phase 5).
+
+| Phase | Inhalt | Abnahme (Auswahl) |
+|---|---|---|
+| **0 Absichern** | Rollenquelle auf `PERMISSIONS.ROLES` vereinheitlichen; Guard: nur `superadmin` ändert `PERMISSIONS.ROLES`/Mandantenzuordnung fremder Mandanten; Benutzerliste des Admins nach `MANDANTEN.LIST`; Frontend-`AuthContext` gleiche Quelle | Test: Admin kann `superadmin` nicht setzen, sieht keine Fremdbenutzer; Bestandsrollen der Entwicklungsdaten unverändert wirksam |
+| **1 Kataloge und Rechte** | Tabellen `sys_rechte`, `sys_rollen`, `sys_dimensionen`, `sys_zugriffsprofile`, `asy_rechte`, Profile in `msy_security`; `access_service` mit Snapshot, Versionszahl, 60-s-Prüfung; Mandantenrollen; Migration Schritte 1–4; `ACCESS_MODE=audit`; Prüfpunkt P1-A (Tabelle → Recht) | Snapshot-Tests (Vereinigung, UND/ODER, Bereiche, `superadmin`), Migration idempotent, Audit-Protokoll zeigt Verstöße ohne zu blockieren |
+| **2 Anwendungen und Startmenü** | `sys_anwendungsdaten`, `CONFIG.APPS`/`CONFIG.START_MENU`, Menü-Endpunkte aus dem Katalog statt `MEINEAPPS`, Filter E1 im Startmenü, Standardstartmenü als Seed; `MEINEAPPS` nicht mehr gelesen | Mandant sperrt Anwendung → verschwindet im Startmenü; Benutzer ohne `app.<key>` sieht sie nicht; `superadmin` sieht alle |
+| **3 Durchsetzung und Menürechte** | `right`/`level` am Menüeintrag (+ Menü-Editor), `require_table` an allen Einstiegen, Schreib-Guard-Stufen, Frame-Aktionen aus dem Katalog, `meta.access_level`, Frontend-Read-only, `ensure_frame_access`, Schalter `audit` → `enforce` | Test je Einstieg: ohne Recht 403, `r` blockiert Schreiben, Tabelle ohne Zuordnung gesperrt, Architekturtest (Router übergeben Kontext) |
+| **4 Datenbereiche** | `msy_zugriff`, Dimensionen, Hook, Vererbung, `row_filter`/`get_by_uid`/Schreib-Guard inkl. Versetzung, Rebuild-/Check-Werkzeuge, Indexpfade für Release/Import/Wartung, Pilot `tst_persondaten` + `tst_finanzdaten` (Dimension `ABTEILUNG`; ein Quellfeld muss ggf. mit Control und Frame ergänzt werden) | Stichtagstests (31.03./01.04.), mehrere Abteilungen und Dimensionen, Satz ohne Wert, Versetzung, Kind-Vererbung, Messung nach Abschnitt 5.5 (100 000 synthetische Personen) |
+| **5 Verwaltungsdialoge** | Dialoge für Benutzerrechte (`asy_rechte`), Profile mit Berechtigungsliste, Rechte- und Dimensionskatalog, Mandantenfreigabe (Controls `ASY_*`/`MSY_*`/`SYS_*`, bestehende Controltypen, Dropdowns aus den Katalogen, Regel 2.15/2.16) | Pflege ohne JSON-Editor, Admin sieht nur den eigenen Mandanten |
+| **6 optional** | `sec_id` als statische Schutzklasse, mandanteneigene Rollen, GiST-Index, Mehrprozess-Cache | nach Bedarf |
+
+Reihenfolge: 0 sofort und unabhängig; 1 → 2 → 3 → 4 → 5 aufeinander aufbauend (4 benötigt 1 und 3; 2 und 4 sind danach vertauschbar). Jede Phase endet mit Tests, `audit_system_data.py` und einem Eintrag im Phasenstatus dieses Dokuments.
+
+## 9. Risiken und Gegenmaßnahmen
+
+| Risiko | Gegenmaßnahme |
+|---|---|
+| Aussperren durch falsche Rechte | `ACCESS_MODE` (`audit` vor `enforce`), `superadmin` ausgenommen, Migration bildet den Ist-Zustand ab, Backup vor jedem Schreiben |
+| Index weicht von den Daten ab | Pflege in derselben Transaktion, `check_zugriff_index_v1.py`, `rebuild`-Werkzeug, Indexaufruf in allen Direktschreibpfaden |
+| Stichtagslogik uneinheitlich | Ein einziger Stichtag (`gcs.stichtag`) für Filter und Schreib-Guard; Randtests 31.03./01.04. |
+| Rechtevergabe über den eigenen Umfang | Guard nach Abschnitt 6 (nur eigene wirksame Rechte, nur Katalogrollen) |
+| Kinder ohne Verweis unsichtbar | dokumentierte Folge von E7/E8; Neuanlage im Verknüpfungsablauf der Person |
+| Mehrere Serverprozesse mit altem Snapshot | Versionszeile, Prüfung ≤ 60 s |
+| Direkter GUID-Abruf umgeht Filter | Einzelabruf über `get_by_uid(..., access=)` an allen Einstiegen, Architekturtest |
+
+## 10. Betroffene Regeln und Dokumente
+
+- `ARCHITECTURE_RULES.md`: neue Regel 1.26 „Berechtigungen“ (Rollen, Rechte, Profile, Datenbereich, Einstiegspunkte); Ausnahme zu 1.12 für `msy_zugriff`; Ergänzung 2.2 (`right`/`level`), 2.11 (Menü-Security) und 2.17 (Aktionsrollen aus dem Katalog); Testtabelle.
+- `PDVM_LINEAR_SCHEMA_V1.md` (`sec_id` reserviert), `MENU_SYSTEM.md`, `PDVM_GCS_SPEC_V1.md` (Zugriffssnapshot), `backend/SERVICE_ARCHITECTURE.md`, `backend/tools/README.md`, `docs/specs/PDVM_FRAME_ACTIONS_SPEC_V1.md` (Rollenquelle), `PDVM_PLAN_DESIGN_SYSTEM_V1.md` (`overlay`).
+- Neue Tests: `test_access_roles.py`, `test_access_menu.py`, `test_access_tables.py`, `test_access_scope.py`, `test_access_guard.py`, `test_access_index.py`.
+
+## 11. Offene Punkte (kleinere Annahmen, bitte bei Freigabe bestätigen)
+
+1. **Rechteliste (P1-A):** Zuordnung Tabelle → Recht für die bestehenden Tabellen (u. a. `tst_persondaten`, `tst_finanzdaten`, `sys_*`, `msy_*`) wird in Phase 1 als Tabelle vorgelegt und von Ihnen freigegeben.
+2. **Pilotdimension:** `ABTEILUNG` an `tst_persondaten` (`PERSDATEN.ABTEILUNG`); die Testdaten haben das Feld heute nicht, es wird für den Pilot ergänzt.
+3. **Rolle `user`:** Jeder zugelassene Benutzer eines Mandanten gilt als `user` ohne Eintrag; alles Weitere kommt aus Profilen.
+4. **Systemrollen:** `superadmin`, `develop`, `overlay`, `vorlagen`, `delmand`; `man_admin` und `developer` werden bei der Migration auf `admin` bzw. `develop` abgebildet (Rückmeldung im Dry-Run).
+5. **Letzter Admin:** Ein Mandant behält mindestens einen `admin`; das Entfernen des letzten wird abgelehnt.

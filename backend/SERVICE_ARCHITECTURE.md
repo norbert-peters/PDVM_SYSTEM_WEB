@@ -53,7 +53,8 @@ Sonderpfade (dokumentierte Ausnahmen in Regel 1.1/1.13):
 | Menü, Dropdowns, Systemdaten | `menu_editor_service.py`, `dropdown_service.py`, `systemdaten_service.py` |
 | Theming | `theme_service.py`, `theme_schema.py`, `theme_color.py`, `layout_schema.py` |
 | Mandanten | `mandant_db_provisioning_service.py`, `mandant_db_maintenance.py`, `db_admin_service.py` |
-| Benutzer und Mail | `password_reset_service.py`, `email_service.py`, `security.py` |
+| Benutzer und Mail | `password_reset_service.py`, `email_service.py`, `security.py` (Rollenquelle: Systemrollen in `PERMISSIONS.ROLES`, Mandantenrollen aus dem Zugriffs-Snapshot; `session_roles`, `get_current_user` ersetzt die Token-Rollen), `user_access.py` (Zugriff auf Benutzersätze: admin nur Benutzer des angemeldeten Mandanten, Rollen und Mandantenzuordnung nur superadmin; neue Benutzer ohne Passwort; Prüfungen im zentralen Schreibweg, Dialog, View und `/api/tables`), `access_errors.py` (`AccessDeniedError` → 403 über `error_handlers`) |
+| Berechtigungen | `access_records.py` (Satzformen und Prüfung: `sys_rechte`, `sys_rollen`, `sys_dimensionen`, `sys_zugriffsprofile`, `msy_security`-Profile, `asy_rechte`), `access_service.py` (Rollen-/Rechtekatalog mit Cache, wirksamer Zugriff `AccessSnapshot` in `gcs.access`, 60-s-Gültigkeit und `invalidate_access`, Kopie der Profilvorlagen in den Mandanten), `access_guard.py` (Schreib-Guard am Gateway: Katalog nur superadmin, `asy_rechte` und Profile durch den admin des Mandanten mit Delegations- und Eigenrechtegrenze, letzter admin), `mandant_member_service.py` (Mitglieder auflisten, per E-Mail hinzufügen, Rollen/Profile setzen) |
 | Releases, Import, Historie | `release_service.py`, `import_data_service.py`, `feld_aenderungshistorie_service.py` |
 | Fehler und I18N | `error_handlers.py`, `i18n_policy.py` |
 
@@ -74,6 +75,7 @@ Registriert in `app/main.py`:
 | `/api/public` | `public_frames.py` (`GET /login-frames`, ohne Token: die drei Login-Frames; Allowlist, Typprüfung und Laden in `public_frame_service.py`, Begrenzung je IP über `rate_limit.py`, Regel 2.15) |
 | `/api/credentials` | `credentials.py` (Zugangsdaten setzen/Status, nur Admin, write-only) |
 | `/api/icons` | `icons.py` (`GET /manifest`, `/bundle/{hash}.json`, `/file/{hash}`, `/app/{key}.svg` ohne Token, inhaltsadressiert gecacht, Begrenzung je IP; `GET /catalog` angemeldet; `POST /upload` nur `superadmin`; Logik in `icon_service.py`, Regel 1.25) |
+| `/api/access` | `access.py` (`GET /me` wirksame Rollen/Rechte der Sitzung, `GET /members`, `POST /members/add` per E-Mail, `PUT /members/{uid}` Mandantenrollen und Profile; Recht `admin.benutzer`; Logik in `mandant_member_service.py`, Regel 1.26) |
 | `/api/control`, `/api/import`, `/api/releases` | `control_dict.py`, `import_data.py`, `releases.py` |
 | `/api/layout` | `layout.py` (Theming inkl. `preferences/theme` und `preferences/icon`, siehe [THEMING_SYSTEM.md](../docs/specs/THEMING_SYSTEM.md)) |
 

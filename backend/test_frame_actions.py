@@ -54,7 +54,9 @@ def test_session_admin_rights_follow_the_roles_of_the_session_user():
     from app.core.security import session_has_admin_rights
 
     assert session_has_admin_rights(_gcs("admin"))
-    assert session_has_admin_rights(types.SimpleNamespace(benutzer=types.SimpleNamespace(data={"SECURITY": {"IS_ADMIN": True}})))
+    # SECURITY.IS_ADMIN, SECURITY.ROLES und SETTINGS.MODE sind keine Rollenquelle mehr (Berechtigungskonzept Phase 0)
+    assert not session_has_admin_rights(types.SimpleNamespace(benutzer=types.SimpleNamespace(data={"SECURITY": {"IS_ADMIN": True}})))
+    assert not session_has_admin_rights(types.SimpleNamespace(benutzer=types.SimpleNamespace(data={"SETTINGS": {"MODE": "admin"}})))
     assert not session_has_admin_rights(_gcs("vorlagen"))
     assert not session_has_admin_rights(_gcs())
     assert not session_has_admin_rights(types.SimpleNamespace())

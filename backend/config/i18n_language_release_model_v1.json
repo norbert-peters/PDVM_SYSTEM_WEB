@@ -7,7 +7,11 @@
     "sys_beschreibungen",
     "sys_textvorlagen",
     "msy_textvorlagen",
-    "sys_icons"
+    "sys_icons",
+    "sys_rechte",
+    "sys_rollen",
+    "sys_dimensionen",
+    "sys_zugriffsprofile"
   ],
   "required_release_fields": [
     "version",
