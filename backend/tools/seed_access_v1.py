@@ -49,7 +49,7 @@ ROLES = [
 SYSTEM_TABLES = [
     "sys_beschreibungen", "sys_dropdowndaten", "sys_menudaten", "sys_dialogdaten", "sys_viewdaten", "sys_framedaten", "sys_layout",
     "sys_systemdaten", "sys_control_dict", "sys_feld_aenderungshistorie", "sys_rechte", "sys_rollen", "sys_dimensionen",
-    "sys_zugriffsprofile", "asy_systemdaten", "asy_feld_aenderungshistorie",
+    "sys_zugriffsprofile", "sys_anwendungen", "asy_systemdaten", "asy_feld_aenderungshistorie",
 ]
 
 RIGHTS = [

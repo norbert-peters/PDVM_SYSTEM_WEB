@@ -326,7 +326,7 @@ async def select_mandant(
         masked_url = mandant_db_url.split('@')[0].split(':')[0] + ":***@" + mandant_db_url.split('@')[1] if '@' in mandant_db_url else mandant_db_url
         print(f"🔗 Connection-String: {masked_url}", flush=True)
         
-        # User-Daten aus JWT Token (bereits vollständig mit MEINEAPPS, SETTINGS, etc.)
+        # User-Daten aus JWT Token (bereits vollständig mit SETTINGS, etc.)
         user_data = current_user.get('user_data', {})
         
         # Mandanten-Daten aus DB laden

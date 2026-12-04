@@ -91,7 +91,7 @@ async def get_current_user(request: Request, token: str = Depends(oauth2_scheme)
             "sub": user_id,  # User-ID (UUID)
             "email": payload.get("email"),
             "name": payload.get("name"),
-            "user_data": payload.get("user_data", {}),  # Vollständige JSONB-Daten (MEINEAPPS, etc.)
+            "user_data": payload.get("user_data", {}),  # Vollständige JSONB-Daten (Benutzerdaten)
             "token": token,  # JWT-Token für GCS-Session-Lookup
             "pwc": payload.get("pwc") is True,  # Passwortwechsel ausstehend: Token ist eingeschränkt (siehe unten)
             "client_ip": request.client.host if request and request.client else None,

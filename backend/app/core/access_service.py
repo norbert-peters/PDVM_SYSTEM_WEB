@@ -31,6 +31,7 @@ LEGACY_SYSTEM_ROLES = frozenset({"superadmin", "develop", "overlay", "vorlagen",
 
 _epoch = 0
 _catalog_cache: Dict[int, Tuple[float, int, "Catalog"]] = {}
+_apps_cache: Dict[int, Tuple[float, int, Dict[str, Dict[str, Any]]]] = {}
 
 
 def invalidate_access() -> None:
@@ -38,6 +39,7 @@ def invalidate_access() -> None:
     global _epoch
     _epoch += 1
     _catalog_cache.clear()
+    _apps_cache.clear()
 
 
 @dataclass(frozen=True)
@@ -84,6 +86,9 @@ class AccessSnapshot:
     unrestricted: bool  # superadmin
     legacy: bool  # kein Satz asy_rechte: Mandantenrollen stammen aus PERMISSIONS.ROLES
     mode: str  # ACCESS_MODE: off | audit | enforce
+    apps: FrozenSet[str] = frozenset()  # fuer die Sitzung verfuegbare Anwendungen (Schluessel, klein)
+    app_menus: Mapping[str, str] = field(default_factory=dict)  # Anwendung -> Menue-GUID (nur verfuegbare)
+    start_menu: str = ""  # Menue-GUID des Startmenues (Mandant ueberschreibt den Standard)
 
     def has_role(self, role: str) -> bool:
         return role in self.roles
@@ -93,6 +98,9 @@ class AccessSnapshot:
 
     def allows(self, right: str, level: str = "r") -> bool:
         return self.unrestricted or ar.level_allows(self.rights.get(right), level)
+
+    def app_available(self, app_name: Any) -> bool:
+        return str(app_name or "").strip().lower() in self.apps
 
 
 # --- Hilfen -----------------------------------------------------------------------------------------------------------
@@ -166,11 +174,56 @@ async def load_catalog(system_pool: Any) -> Catalog:
     return catalog
 
 
+async def load_applications(system_pool: Any) -> Dict[str, Dict[str, Any]]:
+    """Anwendungskatalog `sys_anwendungen` (gecacht): Schluessel -> {kind, menu, right, default_enabled, sort}; nur aktive Saetze."""
+    hit = _apps_cache.get(id(system_pool))
+    if hit and hit[1] == _epoch and time.monotonic() - hit[0] < CATALOG_TTL_SECONDS:
+        return hit[2]
+    out: Dict[str, Dict[str, Any]] = {}
+    try:
+        for row in await PdvmDatabase(ar.APPLICATIONS_TABLE, system_pool=system_pool).get_all(where=ACTIVE_ROWS):
+            root = _as_dict(_as_dict(row.get("daten")).get("ROOT"))
+            key = str(root.get("KEY") or "").strip().lower()
+            if key and root.get("ACTIVE") is not False and root.get("KIND") in ar.APPLICATION_KINDS:
+                out[key] = {
+                    "kind": root.get("KIND"), "menu": str(root.get("MENU") or "").strip().lower(), "right": str(root.get("RIGHT") or ""),
+                    "default_enabled": root.get("DEFAULT_ENABLED") is not False, "sort": root.get("SORT") or 100,
+                }
+    except Exception as exc:  # Tabelle noch nicht angelegt
+        logger.info("Anwendungskatalog nicht lesbar: %s", exc)
+        out = {}
+    _apps_cache[id(system_pool)] = (time.monotonic(), _epoch, out)
+    return out
+
+
+def resolve_applications(
+    applications: Mapping[str, Mapping[str, Any]], mandant_config: Mapping[str, Any], *, unrestricted: bool, can_use,
+) -> Tuple[FrozenSet[str], Dict[str, str], str]:
+    """Verfuegbare Anwendungen, ihre Menues und das Startmenue.
+
+    Eine Anwendung ist verfuegbar, wenn sie im Katalog aktiv, vom Mandanten freigegeben (`CONFIG.APPS`, sonst
+    `DEFAULT_ENABLED`) und dem Benutzer zugelassen ist (Recht `app.<key>`, Stufe `r`). `superadmin` sieht alle aktiven.
+    """
+    enabled = _as_dict(mandant_config.get("APPS"))
+    apps: set = set()
+    menus: Dict[str, str] = {}
+    for key, meta in applications.items():
+        if meta.get("kind") != "app":
+            continue
+        mandant_ok = enabled.get(key, enabled.get(key.upper(), meta.get("default_enabled", True))) is not False
+        if unrestricted or (mandant_ok and can_use(meta.get("right") or f"app.{key}")):
+            apps.add(key)
+            menus[key] = str(meta.get("menu") or "")
+    start = str(mandant_config.get("START_MENU") or "").strip().lower() or str((applications.get("start") or {}).get("menu") or "")
+    return frozenset(apps), menus, start
+
+
 # --- Aufbau -----------------------------------------------------------------------------------------------------------
 
 def compose(
     *, user: str, mandant: str, legacy_roles: Iterable[str], rights_row: Optional[Mapping[str, Any]], profiles: Iterable[Mapping[str, Any]],
-    catalog: Catalog, mode: str = ar.DEFAULT_ACCESS_MODE,
+    catalog: Catalog, mode: str = ar.DEFAULT_ACCESS_MODE, applications: Optional[Mapping[str, Mapping[str, Any]]] = None,
+    mandant_config: Optional[Mapping[str, Any]] = None,
 ) -> AccessSnapshot:
     """Reine Zusammenfuehrung (testbar ohne Datenbank)."""
     legacy = parse_roles(list(legacy_roles))
@@ -203,11 +256,20 @@ def compose(
                 rights[key] = ar.max_level(rights.get(key), level)
                 grants.append(Grant(key, level, _scope_tuple(grant.get("SCOPE"))))
 
+    config = _as_dict(mandant_config)
+    mode = str(config.get("ACCESS_MODE") or mode).strip().lower()
+    unrestricted = "superadmin" in roles
+    apps, app_menus, start_menu = resolve_applications(
+        applications or {}, config, unrestricted=unrestricted,
+        can_use=lambda right: ar.level_allows(rights.get(right), "r"),
+    )
+
     return AccessSnapshot(
         version=_epoch, built_at=time.monotonic(), user=str(user).lower(), mandant=str(mandant).lower(),
         system_roles=frozenset(system_roles), mandant_roles=frozenset(mandant_roles), roles=frozenset(roles),
         rights=dict(rights), grants=tuple(grants), profiles=tuple(profile_uids),
-        unrestricted="superadmin" in roles, legacy=is_legacy, mode=mode if mode in ar.ACCESS_MODES else ar.DEFAULT_ACCESS_MODE,
+        unrestricted=unrestricted, legacy=is_legacy, mode=mode if mode in ar.ACCESS_MODES else ar.DEFAULT_ACCESS_MODE,
+        apps=apps, app_menus=app_menus, start_menu=start_menu,
     )
 
 
@@ -221,12 +283,13 @@ def _profile_uids(rights_row: Optional[Mapping[str, Any]]) -> List[uuid.UUID]:
     return out
 
 
-def _mode_of(gcs: Any) -> str:
+def _config_of(gcs: Any, fresh: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
+    """`CONFIG` des Mandanten: frisch aus der DB, ersatzweise aus den Sitzungsdaten."""
     try:
-        cfg = _as_dict(_as_dict(getattr(getattr(gcs, "mandant", None), "data", None)).get("CONFIG"))
-        return str(cfg.get("ACCESS_MODE") or ar.DEFAULT_ACCESS_MODE).strip().lower()
+        data = _as_dict(fresh) or _as_dict(getattr(getattr(gcs, "mandant", None), "data", None))
+        return _as_dict(data.get("CONFIG"))
     except Exception:
-        return ar.DEFAULT_ACCESS_MODE
+        return {}
 
 
 async def build_access(gcs: Any) -> AccessSnapshot:
@@ -252,8 +315,16 @@ async def build_access(gcs: Any) -> AccessSnapshot:
             logger.info("Benutzerrechte nicht lesbar, Legacy-Rueckfall: %s", exc)
             rights_row, profiles = None, []
 
+    mandant_row = None
+    try:
+        mandant_row = await PdvmDatabase("asy_mandanten").get_by_uid(mandant_uid)
+    except Exception as exc:
+        logger.info("Mandantendaten nicht frisch lesbar, Sitzungsdaten gelten: %s", exc)
+    applications = await load_applications(getattr(gcs, "_system_pool", None))
+
     return compose(user=str(user_uid), mandant=str(mandant_uid), legacy_roles=parse_roles(legacy_roles) or [],
-                   rights_row=rights_row, profiles=profiles, catalog=catalog, mode=_mode_of(gcs))
+                   rights_row=rights_row, profiles=profiles, catalog=catalog, applications=applications,
+                   mandant_config=_config_of(gcs, _as_dict((mandant_row or {}).get("daten"))))
 
 
 # --- Zugriff fuer Aufrufer ----------------------------------------------------------------------------------------------

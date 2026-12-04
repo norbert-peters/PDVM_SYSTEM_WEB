@@ -21,6 +21,7 @@ RIGHTS_TABLE = "sys_rechte"
 ROLES_TABLE = "sys_rollen"
 DIMENSIONS_TABLE = "sys_dimensionen"
 PROFILE_TEMPLATE_TABLE = "sys_zugriffsprofile"
+APPLICATIONS_TABLE = "sys_anwendungen"  # nicht `sys_anwendungsdaten`: Altname, der in Mandanten-DBs auf msy_anwendungsdaten abgebildet wird
 PROFILE_TABLE = "msy_security"
 USER_RIGHTS_TABLE = "asy_rechte"
 
@@ -30,6 +31,7 @@ LEVELS = ("r", "w")  # r = nur lesen, w = Zugriff (aendern, anlegen, loeschen)
 _LEVEL_RANK = {"r": 1, "w": 2}
 ROLE_SCOPES = ("system", "mandant")
 RIGHT_KINDS = ("app", "funktion", "daten")
+APPLICATION_KINDS = ("app", "start")
 ACCESS_MODES = ("off", "audit", "enforce")
 DEFAULT_ACCESS_MODE = "audit"
 
@@ -57,6 +59,10 @@ def dimension_uid(key: str) -> str:
 
 def profile_template_uid(key: str) -> str:
     return _uid("profile-template", key)
+
+
+def application_uid(key: str) -> str:
+    return _uid("application", key)
 
 
 def profile_uid(mandant_uid: Any, key: str) -> str:
@@ -133,6 +139,18 @@ def _grants(grants: Iterable[Mapping[str, Any]]) -> Dict[str, Any]:
     for index, grant in enumerate(grants, start=1):
         out[f"g{index:02d}"] = {"RIGHT": grant["RIGHT"], "LEVEL": grant.get("LEVEL", "r"), "SCOPE": dict(grant.get("SCOPE") or {})}
     return out
+
+
+def build_application(
+    key: str, kind: str, menu: str, labels: Mapping[str, str], stamp: str, approved_at: str, *, sort: int = 100,
+    default_enabled: bool = True,
+) -> Dict[str, Any]:
+    """Anwendung (`kind=app`, Recht `app.<key>`) oder Standard-Startmenue (`kind=start`, Schluessel `start`)."""
+    extra = {"KIND": kind, "MENU": str(menu or ""), "SORT": sort, "DEFAULT_ENABLED": default_enabled,
+             "RIGHT": f"app.{key}" if kind == "app" else ""}
+    daten = {"ROOT": _root(APPLICATIONS_TABLE, application_uid(key), key, stamp, extra)}
+    daten.update(_language_groups(labels, approved_at))
+    return daten
 
 
 def build_profile_template(key: str, grants: Iterable[Mapping[str, Any]], labels: Mapping[str, str], stamp: str, approved_at: str) -> Dict[str, Any]:
@@ -222,6 +240,24 @@ def validate_profile(daten: Mapping[str, Any]) -> List[str]:
     root = _as_dict(daten.get("ROOT"))
     errors = [] if str(root.get("KEY") or "").strip() else ["KEY fehlt"]
     return errors + validate_grants(daten.get("GRANTS"))
+
+
+def validate_application(daten: Mapping[str, Any]) -> List[str]:
+    root, errors = _as_dict(daten.get("ROOT")), []
+    key, kind = str(root.get("KEY") or ""), root.get("KIND")
+    if not ROLE_KEY_RE.match(key):
+        errors.append(f"KEY ungueltig: {key!r}")
+    if kind not in APPLICATION_KINDS:
+        errors.append(f"KIND ungueltig: {kind!r}")
+    if kind == "app" and root.get("RIGHT") != f"app.{key}":
+        errors.append("RIGHT muss app.<KEY> sein")
+    menu = str(root.get("MENU") or "")
+    if menu:
+        try:
+            uuid.UUID(menu)
+        except ValueError:
+            errors.append(f"MENU ungueltig: {menu!r}")
+    return errors
 
 
 def validate_user_rights(daten: Mapping[str, Any]) -> List[str]:

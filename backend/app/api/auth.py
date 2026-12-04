@@ -187,15 +187,13 @@ async def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends
     
     # 8. JWT Token erstellen mit vollständigen User-Daten (für GCS!)
     user_daten = user.get('daten', {})
-    start_menu_guid = user_daten.get('MEINEAPPS', {}).get('START', {}).get('MENU')
-    logger.info(f"🔍 DEBUG: User {user['name']} hat START.MENU GUID: {start_menu_guid}")
     
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     token_data = {
         "sub": str(user['uid']),  # User-ID (Primary Key)
         "email": email,
         "name": user['name'],
-        "user_data": user_daten  # Vollständige JSONB-Daten (MEINEAPPS, SETTINGS, etc.)
+        "user_data": user_daten  # Vollständige JSONB-Daten (SETTINGS, PERMISSIONS, etc.)
     }
     if password_change_required:
         # Eingeschränktes Token: nur Passwortwechsel und Abmeldung (security.get_current_user), kurze Laufzeit

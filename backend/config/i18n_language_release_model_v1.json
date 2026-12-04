@@ -11,7 +11,8 @@
     "sys_rechte",
     "sys_rollen",
     "sys_dimensionen",
-    "sys_zugriffsprofile"
+    "sys_zugriffsprofile",
+    "sys_anwendungen"
   ],
   "required_release_fields": [
     "version",

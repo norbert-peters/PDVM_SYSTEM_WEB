@@ -2,6 +2,8 @@
 
 Das Menü-System des PDVM folgt dem Desktop-Vorbild und wird vollständig datengetrieben aus der Tabelle `sys_menudaten` generiert.
 
+> **Berechtigungen (seit Phase 2):** Welche Anwendungen und welches Startmenü ein Benutzer erhält, bestimmt nicht mehr `MEINEAPPS`, sondern der Anwendungskatalog `sys_anwendungen` in Verbindung mit `asy_mandanten.CONFIG.APPS`/`START_MENU` und dem Recht `app.<key>` (siehe `PDVM_BERECHTIGUNGEN_KONZEPT_V1.md`, Regel 1.26). `open_app_menu`-Einträge nicht verfügbarer Anwendungen und dadurch leere Zweige werden ausgeblendet.
+
 ## 1. Datenstruktur
 
 ### 1.1 Root-Struktur

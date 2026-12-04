@@ -24,8 +24,10 @@ from app.core import access_service
 from app.core.access_errors import AccessDeniedError
 from app.core.pdvm_datenbank import PdvmDatabase
 
-SUPERADMIN_TABLES = {ar.RIGHTS_TABLE, ar.ROLES_TABLE, ar.DIMENSIONS_TABLE, ar.PROFILE_TEMPLATE_TABLE}
-WATCHED_TABLES = SUPERADMIN_TABLES | {ar.USER_RIGHTS_TABLE, ar.PROFILE_TABLE, "asy_benutzer", "sys_benutzer", "asy_mandanten"}
+SUPERADMIN_TABLES = {ar.RIGHTS_TABLE, ar.ROLES_TABLE, ar.DIMENSIONS_TABLE, ar.PROFILE_TEMPLATE_TABLE, ar.APPLICATIONS_TABLE}
+MANDANT_TABLE = "asy_mandanten"
+MANDANT_ACCESS_FIELDS = ("APPS", "START_MENU", "ACCESS_MODE")  # in asy_mandanten.CONFIG: nur superadmin
+WATCHED_TABLES = SUPERADMIN_TABLES | {ar.USER_RIGHTS_TABLE, ar.PROFILE_TABLE, "asy_benutzer", "sys_benutzer", MANDANT_TABLE}
 RESERVED_UIDS = {
     "00000000-0000-0000-0000-000000000000", "55555555-5555-5555-5555-555555555555", "66666666-6666-6666-6666-666666666666",
 }
@@ -80,7 +82,8 @@ async def guard_write(*, table: str, uid: Any, new_daten: Dict[str, Any], old_da
     """Prueft einen Schreibzugriff; liefert die zu speichernden Daten. Ohne Session keine Pruefung."""
     table = str(table or "").strip().lower()
     uid_obj = uid if isinstance(uid, uuid.UUID) else uuid.UUID(str(uid))
-    if gcs is None or str(uid_obj) in RESERVED_UIDS or table not in SUPERADMIN_TABLES | {ar.USER_RIGHTS_TABLE, ar.PROFILE_TABLE}:
+    guarded = SUPERADMIN_TABLES | {ar.USER_RIGHTS_TABLE, ar.PROFILE_TABLE, MANDANT_TABLE}
+    if gcs is None or str(uid_obj) in RESERVED_UIDS or table not in guarded:
         return new_daten
     snapshot = await access_service.get_access(gcs)
     if snapshot.unrestricted:
@@ -88,8 +91,14 @@ async def guard_write(*, table: str, uid: Any, new_daten: Dict[str, Any], old_da
         if errors:
             raise ValueError("; ".join(errors))
         return new_daten
+    if table == MANDANT_TABLE:
+        old_cfg = _as_dict(_as_dict(old_daten).get("CONFIG"))
+        new_cfg = _as_dict(_as_dict(new_daten).get("CONFIG"))
+        if any(old_cfg.get(f) != new_cfg.get(f) for f in MANDANT_ACCESS_FIELDS):
+            raise AccessDeniedError("Anwendungsfreigabe, Startmenü und Zugriffsmodus eines Mandanten darf nur ein superadmin ändern")
+        return new_daten
     if table in SUPERADMIN_TABLES:
-        raise AccessDeniedError("Rechte, Rollen und Vorlagen darf nur ein superadmin ändern")
+        raise AccessDeniedError("Rechte, Rollen, Anwendungen und Vorlagen darf nur ein superadmin ändern")
 
     if table == ar.PROFILE_TABLE:
         if not snapshot.allows("admin.profile", "w"):
@@ -153,6 +162,8 @@ def _validate(table: str, daten: Dict[str, Any]) -> list:
         return ar.validate_profile(daten)
     if table == ar.USER_RIGHTS_TABLE:
         return ar.validate_user_rights(daten)
+    if table == ar.APPLICATIONS_TABLE:
+        return ar.validate_application(daten)
     return []
 
 

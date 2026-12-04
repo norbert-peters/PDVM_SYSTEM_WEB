@@ -40,6 +40,8 @@ async def get_my_access(gcs=Depends(get_gcs_instance)):
         "unrestricted": snapshot.unrestricted,
         "mode": snapshot.mode,
         "legacy": snapshot.legacy,
+        "apps": sorted(snapshot.apps),
+        "start_menu": snapshot.start_menu,
     }
 
 

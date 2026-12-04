@@ -52,7 +52,8 @@ PDVM_SYSTEM_TABLES = [
     'sys_rechte',
     'sys_rollen',
     'sys_dimensionen',
-    'sys_zugriffsprofile'
+    'sys_zugriffsprofile',
+    'sys_anwendungen'
 ]
 
 

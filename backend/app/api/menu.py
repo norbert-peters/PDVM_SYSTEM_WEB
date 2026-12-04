@@ -9,6 +9,7 @@ import uuid
 import json
 from pydantic import BaseModel, Field
 from ..core.security import get_current_user, session_roles
+from ..core import access_service
 from ..core.pdvm_central_datenbank import PdvmCentralDatabase
 from ..api.gcs import get_gcs_instance
 
@@ -37,22 +38,8 @@ def _item_roles(item: Dict[str, Any]) -> set:
     return {str(r).strip().lower() for r in raw if str(r or "").strip()}
 
 
-def filter_menu_group_by_roles(items: Dict[str, Any], user_roles: set) -> Dict[str, Any]:
-    """Blendet Einträge aus, deren `roles` (optional) keine Rolle des Benutzers enthalten.
-
-    Ohne `roles` ist ein Eintrag für alle sichtbar; `superadmin` sieht alles. Untergeordnete Einträge eines
-    ausgeblendeten Zweigs entfallen mit, ebenso Zweige, die durch das Filtern keine Einträge mehr haben.
-    """
-    if not isinstance(items, dict) or "superadmin" in user_roles:
-        return items
-
-    hidden = {
-        str(uid) for uid, item in items.items()
-        if isinstance(item, dict) and (needed := _item_roles(item)) and not (needed & user_roles)
-    }
-    if not hidden:
-        return items
-
+def _prune(items: Dict[str, Any], hidden: set) -> Dict[str, Any]:
+    """Entfernt die `hidden`-Eintraege samt Unterpunkten sowie Zweige, die dadurch leer wurden."""
     parent_of = {str(uid): str((item or {}).get("parent_guid") or "").strip() for uid, item in items.items() if isinstance(item, dict)}
     changed = True
     while changed:
@@ -75,6 +62,49 @@ def filter_menu_group_by_roles(items: Dict[str, Any], user_roles: set) -> Dict[s
                 visible.pop(uid)
                 changed = True
     return visible
+
+
+def filter_menu_group_by_roles(items: Dict[str, Any], user_roles: set) -> Dict[str, Any]:
+    """Blendet Einträge aus, deren `roles` (optional) keine Rolle des Benutzers enthalten.
+
+    Ohne `roles` ist ein Eintrag für alle sichtbar; `superadmin` sieht alles. Untergeordnete Einträge eines
+    ausgeblendeten Zweigs entfallen mit, ebenso Zweige, die durch das Filtern keine Einträge mehr haben.
+    """
+    if not isinstance(items, dict) or "superadmin" in user_roles:
+        return items
+
+    hidden = {
+        str(uid) for uid, item in items.items()
+        if isinstance(item, dict) and (needed := _item_roles(item)) and not (needed & user_roles)
+    }
+    if not hidden:
+        return items
+    return _prune(items, hidden)
+
+
+def _opened_app(item: Dict[str, Any]) -> Optional[str]:
+    """Anwendungsschluessel (klein), wenn der Eintrag eine Anwendung oeffnet (`open_app_menu`), sonst None."""
+    command = item.get("command")
+    if not isinstance(command, dict) or command.get("handler") != "open_app_menu":
+        return None
+    params = command.get("params")
+    name = str((params or {}).get("app_name") or "").strip().lower() if isinstance(params, dict) else ""
+    return name or None
+
+
+def filter_menu_group_by_apps(items: Dict[str, Any], available_apps) -> Dict[str, Any]:
+    """Blendet Einträge aus, die eine nicht verfügbare Anwendung öffnen (Katalog, Mandantenfreigabe, Benutzerrecht).
+
+    Zweige, die dadurch leer werden, entfallen mit. Die verfügbaren Anwendungen liefert `access_service` (`snapshot.apps`).
+    """
+    if not isinstance(items, dict):
+        return items
+    available = {str(a).strip().lower() for a in available_apps}
+    hidden = {
+        str(uid) for uid, item in items.items()
+        if isinstance(item, dict) and (app := _opened_app(item)) is not None and app not in available
+    }
+    return _prune(items, hidden) if hidden else items
 
 
 def _normalize_flag(value: Any) -> bool:
@@ -327,13 +357,13 @@ async def get_start_menu(
     gcs = Depends(get_gcs_instance)
 ) -> Dict[str, Any]:
     """
-    Lädt das Startmenü des Benutzers aus GCS.MEINEAPPS.START.MENU
-    
-    Einfache Pipeline:
-    1. Menü-GUID aus GCS holen
+    Lädt das Startmenü des Mandanten (Katalog `sys_anwendungen`, `asy_mandanten.CONFIG.START_MENU` überschreibt den Standard)
+
+    Pipeline:
+    1. Menü-GUID aus dem wirksamen Zugriff der Sitzung (`access_service`)
     2. Menü in PdvmCentralDatabase laden
-    3. Pro Gruppe: get_value_by_group() → Template expandieren → Fertig
-    
+    3. Pro Gruppe: get_value_by_group() → Template expandieren → nach Rollen und verfügbaren Anwendungen filtern
+
     Returns:
         {
             "GRUND": {...},
@@ -342,18 +372,14 @@ async def get_start_menu(
         }
     """
     try:
-        # 1. Startmenü-GUID aus GCS.BENUTZER.MEINEAPPS.START.MENU
-        meineapps = gcs.benutzer.get_static_value("MEINEAPPS", "START")
-        
-        if not isinstance(meineapps, dict) or "MENU" not in meineapps:
+        # 1. Startmenü-GUID aus dem wirksamen Zugriff (Mandant, sonst Standard aus dem Anwendungskatalog)
+        access = await access_service.get_access(gcs)
+        menu_guid = access.start_menu
+        if not menu_guid:
             raise HTTPException(
                 status_code=404,
                 detail="Kein Startmenü definiert. Bitte Administrator kontaktieren."
             )
-        
-        menu_guid = meineapps.get("MENU")
-        if not menu_guid:
-            raise HTTPException(status_code=404, detail="Keine Startmenü-GUID gefunden")
         
         logger.info(f"📋 Lade Startmenü: {menu_guid} für User {gcs.user_guid}")
         
@@ -369,10 +395,10 @@ async def get_start_menu(
         grund = await expand_templates(grund, "GRUND", gcs._system_pool) if grund else {}
         vertikal = await expand_templates(vertikal, "VERTIKAL", gcs._system_pool) if vertikal else {}
 
-        # Rollen am Menüeintrag (`roles`): Ausblenden serverseitig, vor der Normalisierung
+        # Rollen am Menüeintrag (`roles`) und nicht verfügbare Anwendungen: Ausblenden serverseitig, vor der Normalisierung
         user_roles = session_roles(gcs)
-        grund = filter_menu_group_by_roles(grund, user_roles)
-        vertikal = filter_menu_group_by_roles(vertikal, user_roles)
+        grund = filter_menu_group_by_apps(filter_menu_group_by_roles(grund, user_roles), access.apps)
+        vertikal = filter_menu_group_by_apps(filter_menu_group_by_roles(vertikal, user_roles), access.apps)
 
         # Enforce invariants after expansion (parents become SUBMENU, commands stripped)
         grund = _normalize_menu_group(grund)
@@ -402,7 +428,8 @@ async def get_app_menu(
     gcs = Depends(get_gcs_instance)
 ) -> Dict[str, Any]:
     """
-    Lädt ein App-Menü aus GCS.MEINEAPPS.{APP_NAME}.MENU
+    Lädt ein App-Menü aus dem Anwendungskatalog (`sys_anwendungen`), wenn die Anwendung für die Sitzung verfügbar ist
+    (aktiv, vom Mandanten freigegeben, Benutzerrecht `app.<name>`; `superadmin`: alle aktiven)
     
     Args:
         app_name: Name der Applikation (z.B. "PERSONALWESEN", "ADMINISTRATION")
@@ -411,11 +438,10 @@ async def get_app_menu(
         Menü-Struktur oder Fehler bei fehlender Berechtigung
     """
     try:
-        # App-Menü-GUID aus BENUTZER-Instanz holen (MEINEAPPS.{APP_NAME}.MENU)
-        # Desktop-Pattern: gcs.benutzer.get_static_value("MEINEAPPS", APP_NAME)
-        app_config = gcs.benutzer.get_static_value("MEINEAPPS", app_name)
-        
-        if not app_config or not isinstance(app_config, dict):
+        access = await access_service.get_access(gcs)
+        app_key = str(app_name or "").strip().lower()
+
+        if not access.app_available(app_key):
             logger.warning(f"❌ Keine Berechtigung für {app_name}: User {gcs.user_guid}")
             return {
                 "uid": None,
@@ -425,7 +451,7 @@ async def get_app_menu(
                 "message": f"Keine Berechtigung für {app_name}"
             }
         
-        menu_guid = app_config.get("MENU")
+        menu_guid = access.app_menus.get(app_key)
         
         if not menu_guid:
             logger.warning(f"❌ Kein Menü für {app_name}: User {gcs.user_guid}")
@@ -451,10 +477,10 @@ async def get_app_menu(
         grund = await expand_templates(grund, "GRUND", gcs._system_pool) if grund else {}
         vertikal = await expand_templates(vertikal, "VERTIKAL", gcs._system_pool) if vertikal else {}
 
-        # Rollen am Menüeintrag (`roles`): Ausblenden serverseitig, vor der Normalisierung
+        # Rollen am Menüeintrag (`roles`) und nicht verfügbare Anwendungen: Ausblenden serverseitig, vor der Normalisierung
         user_roles = session_roles(gcs)
-        grund = filter_menu_group_by_roles(grund, user_roles)
-        vertikal = filter_menu_group_by_roles(vertikal, user_roles)
+        grund = filter_menu_group_by_apps(filter_menu_group_by_roles(grund, user_roles), access.apps)
+        vertikal = filter_menu_group_by_apps(filter_menu_group_by_roles(vertikal, user_roles), access.apps)
 
         # Enforce invariants after expansion (parents become SUBMENU, commands stripped)
         grund = _normalize_menu_group(grund)

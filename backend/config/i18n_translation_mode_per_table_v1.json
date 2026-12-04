@@ -15,9 +15,16 @@
     "sys_rechte",
     "sys_rollen",
     "sys_dimensionen",
-    "sys_zugriffsprofile"
+    "sys_zugriffsprofile",
+    "sys_anwendungen"
   ],
   "assignments": {
+    "sys_anwendungen": {
+      "mode": "MANUAL",
+      "decision_locked": true,
+      "review_rule": "Bezeichnungen der Anwendungen (DE-DE, EN-US) werden manuell gepflegt; Seeds sind freigegeben (APPROVED_BY=system), Aenderungen nur durch superadmin.",
+      "review_required": true
+    },
     "sys_rechte": {
       "mode": "MANUAL",
       "decision_locked": true,
