@@ -37,6 +37,7 @@ import { PdvmJsonEditor, type PdvmJsonEditorHandle, type PdvmJsonEditorMode } fr
 import { PdvmDialogModal, type PdvmDialogModalField } from '../common/PdvmDialogModal'
 import { PdvmDialogInfoModal, type PdvmDialogInfoItem, type PdvmDialogInfoTab } from './PdvmDialogInfoModal'
 import { PdvmInputControl, type PdvmDropdownOption, type PdvmElementDefinition, type PdvmElementField } from '../common/PdvmInputControl'
+import { PdvmTabLabel } from '../common/PdvmTabLabel'
 import { useAuth } from '../../hooks/useAuth'
 import '../../styles/components/dialog.css'
 
@@ -739,8 +740,16 @@ function isCollectionObject(value: any): boolean {
   return entries.every(([key, row]) => String(key || '').trim() && row && typeof row === 'object' && !Array.isArray(row))
 }
 
+type TabIconInfo = { icon?: string; iconColor?: string }
+
+function tabIconOf(row: Record<string, any>): TabIconInfo {
+  const icon = String(row.ICON ?? row.icon ?? '').trim()
+  const iconColor = String(row.ICON_COLOR ?? row.icon_color ?? '').trim()
+  return { ...(icon ? { icon } : {}), ...(icon && iconColor ? { iconColor } : {}) }
+}
+
 type ControlEditModel = {
-  tabs: Array<{ index: number; head: string; group: string }>
+  tabs: Array<{ index: number; head: string; group: string } & TabIconInfo>
   defs: PicDef[]
 }
 
@@ -854,11 +863,11 @@ function extractControlEditModel(daten: Record<string, any> | null | undefined):
   return { tabs, defs }
 }
 
-function parseFrameTabElements(frameRootInput: any): Map<number, { head: string; group: string }> {
+function parseFrameTabElements(frameRootInput: any): Map<number, { head: string; group: string } & TabIconInfo> {
   const frameRoot = asObject(frameRootInput)
   const tabElementsRaw = (frameRoot as any).TAB_ELEMENTS ?? (frameRoot as any).tab_elements
   const tabElements = tabElementsRaw && typeof tabElementsRaw === 'object' && !Array.isArray(tabElementsRaw) ? tabElementsRaw : null
-  const out = new Map<number, { head: string; group: string }>()
+  const out = new Map<number, { head: string; group: string } & TabIconInfo>()
 
   if (!tabElements) return out
 
@@ -873,16 +882,18 @@ function parseFrameTabElements(frameRootInput: any): Map<number, { head: string;
 
     const head = String(row.HEAD ?? row.head ?? '').trim()
     const group = String(row.GRUPPE ?? row.gruppe ?? '').trim()
+    const iconInfo = tabIconOf(row)
 
     const previous = out.get(idx)
     if (!previous) {
-      out.set(idx, { head, group })
+      out.set(idx, { head, group, ...iconInfo })
       continue
     }
 
     out.set(idx, {
       head: previous.head || head,
       group: previous.group || group,
+      ...(previous.icon ? { icon: previous.icon, iconColor: previous.iconColor } : iconInfo),
     })
   }
 
@@ -908,7 +919,7 @@ function buildUnifiedControlMatrix(
           return typeNorm === 'element_list' || typeNorm === 'group_list'
         })
       : allDefs
-    const tabsMap = new Map<number, { index: number; head: string; group: string }>()
+    const tabsMap = new Map<number, { index: number; head: string; group: string } & TabIconInfo>()
     const tabMetaMap = parseFrameTabElements(asObject(asObject(opts.frameDaten).ROOT))
 
     defs.forEach((d) => {
@@ -918,7 +929,12 @@ function buildUnifiedControlMatrix(
       const tabMeta = tabMetaMap.get(tabIndex)
       const group = String(d.gruppe || tabMeta?.group || '').trim()
       const head = String(tabMeta?.head || '').trim() || group || `Tab ${tabIndex}`
-      tabsMap.set(tabIndex, { index: tabIndex, head, group: group || `TAB_${String(tabIndex).padStart(2, '0')}` })
+      tabsMap.set(tabIndex, {
+        index: tabIndex,
+        head,
+        group: group || `TAB_${String(tabIndex).padStart(2, '0')}`,
+        ...(tabMeta?.icon ? { icon: tabMeta.icon, iconColor: tabMeta.iconColor } : {}),
+      })
     })
 
     const tabs = Array.from(tabsMap.values()).sort((a, b) => a.index - b.index)
@@ -1886,8 +1902,8 @@ export default function PdvmDialogPage() {
 
   const picTabs = useMemo(() => {
 
-    const extractTabsFromElements = (value: any): Array<{ index: number; head: string }> => {
-      const out: Array<{ index: number; head: string }> = []
+    const extractTabsFromElements = (value: any): Array<{ index: number; head: string } & TabIconInfo> => {
+      const out: Array<{ index: number; head: string } & TabIconInfo> = []
 
       const pushRow = (row: any, fallbackIndex?: number) => {
         if (!row || typeof row !== 'object') return
@@ -1895,7 +1911,7 @@ export default function PdvmDialogPage() {
         const idx = Number(idxRaw || 0)
         if (!idx || idx < 1 || idx > 20) return
         const head = String((row as any).HEAD ?? (row as any).head ?? '').trim() || `Tab ${idx}`
-        out.push({ index: idx, head })
+        out.push({ index: idx, head, ...tabIconOf(row) })
       }
 
       if (value && typeof value === 'object' && !Array.isArray(value)) {
@@ -1909,7 +1925,7 @@ export default function PdvmDialogPage() {
         value.forEach((row, i) => pushRow(row, i + 1))
       }
 
-      const unique = new Map<number, { index: number; head: string }>()
+      const unique = new Map<number, { index: number; head: string } & TabIconInfo>()
       out
         .sort((a, b) => a.index - b.index)
         .forEach((item) => {
@@ -2469,17 +2485,23 @@ export default function PdvmDialogPage() {
   const effectivePicTabs = useMemo(() => {
     if (usesUnifiedControlMatrix) {
       const headByIndex = new Map<number, string>()
+      const iconByIndex = new Map<number, TabIconInfo>()
       ;(picTabs.items || []).forEach((t) => {
         const idx = Number(t.index || 0)
-        if (idx > 0) headByIndex.set(idx, String(t.head || '').trim())
+        if (idx > 0) {
+          headByIndex.set(idx, String(t.head || '').trim())
+          if (t.icon) iconByIndex.set(idx, { icon: t.icon, iconColor: t.iconColor })
+        }
       })
 
       const items = (unifiedControlMatrix?.tabs || []).map((t) => {
         const idx = Number(t.index || 0)
         const mappedHead = headByIndex.get(idx)
+        const iconInfo: TabIconInfo = t.icon ? { icon: t.icon, iconColor: t.iconColor } : iconByIndex.get(idx) || {}
         return {
           index: t.index,
           head: mappedHead || t.head,
+          ...iconInfo,
         }
       })
 
@@ -4081,14 +4103,14 @@ export default function PdvmDialogPage() {
       return null
     }
 
-    const out: Array<{ head: string; group: 'GRUND' | 'VERTIKAL' }> = []
+    const out: Array<{ head: string; group: 'GRUND' | 'VERTIKAL' } & TabIconInfo> = []
     for (let i = 1; i <= Math.max(0, Math.min(10, tabs || 0)); i++) {
       const block = pickTabBlock(i)
       if (!block) continue
       const head = String((block as any).HEAD ?? (block as any).head ?? '').trim() || `Tab ${i}`
       const group = normalizeGroup((block as any).GRUPPE ?? (block as any).gruppe)
       if (!group) continue
-      out.push({ head, group })
+      out.push({ head, group, ...tabIconOf(block) })
     }
     return { tabs, items: out }
   }, [frameRoot])
@@ -5357,7 +5379,7 @@ export default function PdvmDialogPage() {
                       setActiveTab(idx)
                     }}
                   >
-                    {head}
+                    <PdvmTabLabel head={head} icon={t?.icon} iconColor={t?.icon_color} />
                   </button>
                 )
               })
@@ -5566,7 +5588,7 @@ export default function PdvmDialogPage() {
                                 className={`pdvm-tabs__tab ${menuActiveTab === t.group ? 'pdvm-tabs__tab--active' : ''}`}
                                 onClick={() => setMenuActiveTab(t.group)}
                               >
-                                {t.head}
+                                <PdvmTabLabel head={t.head} icon={t.icon} iconColor={t.iconColor} />
                               </button>
                             ))}
                           </div>
@@ -5652,7 +5674,7 @@ export default function PdvmDialogPage() {
                                 className={`pdvm-tabs__tab ${picActiveTab === t.index ? 'pdvm-tabs__tab--active' : ''}`}
                                 onClick={() => setPicActiveTab(t.index)}
                               >
-                                {t.head}
+                                <PdvmTabLabel head={t.head} icon={t.icon} iconColor={t.iconColor} />
                               </button>
                             ))}
                           </div>
@@ -6121,7 +6143,7 @@ export default function PdvmDialogPage() {
                                       className={`pdvm-tabs__tab ${picActiveTab === t.index ? 'pdvm-tabs__tab--active' : ''}`}
                                       onClick={() => setPicActiveTab(t.index)}
                                     >
-                                      {t.head}
+                                      <PdvmTabLabel head={t.head} icon={t.icon} iconColor={t.iconColor} />
                                     </button>
                                   ))}
                                 </div>

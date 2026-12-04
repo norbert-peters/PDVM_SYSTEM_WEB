@@ -124,6 +124,22 @@ def build_kind_dropdown(stamp: str) -> dict:
     }
 
 
+TAB_ICONS = {  # Tab-Nummer -> Icon-Referenz (ICON in TAB_ELEMENTS)
+    "frame": {1: "glyph:Image", 2: "glyph:Languages", 3: "glyph:Languages", 4: "glyph:FileImage", 5: "glyph:Palette"},
+    "dialog": {1: "glyph:List", 2: "glyph:SquarePen"},
+}
+
+
+def apply_tab_icons(daten: dict, icons: dict) -> bool:
+    """Setzt `ICON` an den Tab-Elementen (Nummer -> Referenz), sofern dort noch keines steht; liefert, ob etwas geaendert wurde."""
+    changed = False
+    for element in as_dict(as_dict(daten.get("ROOT")).get("TAB_ELEMENTS")).values():
+        if isinstance(element, dict) and not element.get("ICON") and icons.get(element.get("TAB")):
+            element["ICON"] = icons[element["TAB"]]
+            changed = True
+    return changed
+
+
 def build_frame(frame_uid: str, control_uids: dict, stamp: str) -> dict:
     fields = {control_uids[s["name"]]: {"TAB": s["tab"], "DISPLAY_ORDER": s["order"]} for s in control_specs()}
     heads = [(1, "Icon", "ROOT")] + [(i, head, lang) for i, (lang, head) in enumerate(LANGUAGES, start=2)] + [
@@ -133,7 +149,7 @@ def build_frame(frame_uid: str, control_uids: dict, stamp: str) -> dict:
             **root_block("sys_framedaten", frame_uid, FRAME_NAME, stamp),
             "TABS": len(heads), "TABLE": "", "EDIT_TYPE": "pdvm_edit", "FRAME_TYPE": "standard", "GO_NEW_SET": True,
             "ROOT_TABLE": TABLE,
-            "TAB_ELEMENTS": {uid_for("frame-tab", f"{frame_uid}:{no}"): {"TAB": no, "HEAD": head, "GRUPPE": grp}
+            "TAB_ELEMENTS": {uid_for("frame-tab", f"{frame_uid}:{no}"): {"TAB": no, "HEAD": head, "GRUPPE": grp, "ICON": TAB_ICONS["frame"][no]}
                              for no, head, grp in heads},
         },
         "FIELDS": fields,
@@ -162,8 +178,8 @@ def build_dialog(dialog_uid: str, view_uid: str, frame_uid: str, stamp: str) -> 
         "TABS": 2, "TABLE": TABLE, "HEADER": VIEW_NAME, "EDIT_TYPE": "pdvm_edit", "OPEN_EDIT": "double_click",
         "GO_NEW_SET": True, "SHOW_TABLE": False, "DIALOG_TYPE": "norm", "SELECTION_MODE": "single",
         "TAB_ELEMENTS": {
-            "TAB_01": {"TAB": 1, "GUID": view_uid, "HEAD": "Übersicht", "MODULE": "view", **tab},
-            "TAB_02": {"TAB": 2, "GUID": frame_uid, "HEAD": "Bearbeiten", "MODULE": "edit", **tab},
+            "TAB_01": {"TAB": 1, "GUID": view_uid, "HEAD": "Übersicht", "MODULE": "view", "ICON": TAB_ICONS["dialog"][1], **tab},
+            "TAB_02": {"TAB": 2, "GUID": frame_uid, "HEAD": "Bearbeiten", "MODULE": "edit", "ICON": TAB_ICONS["dialog"][2], **tab},
         },
     }}
 
@@ -254,6 +270,19 @@ async def run(args) -> int:
             insert("sys_viewdaten", view_uid, VIEW_NAME, build_view(view_uid, control_uids, benutzer_view, stamp), f"View {VIEW_NAME}")
         if await missing("sys_dialogdaten", dialog_uid):
             insert("sys_dialogdaten", dialog_uid, VIEW_NAME, build_dialog(dialog_uid, view_uid, frame_uid, stamp), f"Dialog {VIEW_NAME}")
+
+        for table, uid, key, name in (("sys_framedaten", frame_uid, "frame", FRAME_NAME), ("sys_dialogdaten", dialog_uid, "dialog", VIEW_NAME)):
+            existing_row = await system.fetchval(f"select daten from {table} where uid = $1::uuid", uid)
+            if existing_row is None:
+                continue
+            daten = as_dict(existing_row)
+            original = copy.deepcopy(daten)
+            if apply_tab_icons(daten, TAB_ICONS[key]):
+                before.setdefault(table, {})[uid] = original
+                daten["ROOT"]["SELF_MODIFIED_AT"] = stamp
+                writes.append((f"update {table} set daten=$1::jsonb, modified_at=now() where uid=$2::uuid",
+                               (json.dumps(daten, ensure_ascii=False), uid)))
+                log.append(f"{table} {name}: Tab-Icons")
 
         d555 = as_dict(await system.fetchval(f"select daten from {TABLE} where uid = '55555555-5555-5555-5555-555555555555'::uuid"))
         d666 = as_dict(await system.fetchval(f"select daten from {TABLE} where uid = $1::uuid", U666))

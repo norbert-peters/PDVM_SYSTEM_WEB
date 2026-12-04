@@ -295,6 +295,8 @@ def extract_dialog_runtime_config(dialog_def: Dict[str, Any]) -> Dict[str, Any]:
             table = str(table_raw).strip() if table_raw else ""
             edit_raw = _get_ci(block, "EDIT_TYPE", "edit_type")
             edit = str(edit_raw).strip().lower() if edit_raw else ""
+            icon_raw = _get_ci(block, "ICON", "icon")
+            icon_color_raw = _get_ci(block, "ICON_COLOR", "icon_color")
             tab_modules.append(
                 {
                     "index": i,
@@ -303,6 +305,8 @@ def extract_dialog_runtime_config(dialog_def: Dict[str, Any]) -> Dict[str, Any]:
                     "guid": guid,
                     "table": table,
                     "edit_type": edit,
+                    "icon": str(icon_raw).strip() if icon_raw else "",
+                    "icon_color": str(icon_color_raw).strip() if icon_color_raw else "",
                 }
             )
 

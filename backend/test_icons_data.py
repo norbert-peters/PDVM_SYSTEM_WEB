@@ -288,6 +288,38 @@ def test_app_icons_are_assigned_only_to_app_entries_without_an_icon():
     assert assign_app_icons(daten, {"administration"}) == []
 
 
+def test_tab_icons_reach_the_runtime_config_and_the_seed_tabs_have_them():
+    import seed_icon_dialogs_v1 as seed
+    from app.core.dialog_runtime_config import extract_dialog_runtime_config
+
+    dialog = seed.build_dialog("d", "v", "f", "2026001.0")
+    tabs = extract_dialog_runtime_config({"daten": dialog, "root": dialog["ROOT"]})["tab_modules"]
+    assert [t["icon"] for t in tabs] == ["glyph:List", "glyph:SquarePen"] and tabs[0]["icon_color"] == ""
+    frame = seed.build_frame("f", {s["name"]: seed.uid_for("control", s["name"]) for s in seed.control_specs()}, "2026001.0")
+    assert all(el["ICON"] for el in frame["ROOT"]["TAB_ELEMENTS"].values())
+
+    legacy = {"ROOT": {"TAB_ELEMENTS": {"a": {"TAB": 1, "HEAD": "x", "ICON": "glyph:Info"}, "b": {"TAB": 2, "HEAD": "y"}}}}
+    assert seed.apply_tab_icons(legacy, {1: "glyph:Image", 2: "glyph:List"}) is True
+    assert [e["ICON"] for e in legacy["ROOT"]["TAB_ELEMENTS"].values()] == ["glyph:Info", "glyph:List"]  # vorhandene bleiben
+    assert seed.apply_tab_icons(legacy, {1: "glyph:Image", 2: "glyph:List"}) is False
+
+
+def test_reference_check_resolves_old_names_aliases_and_flags_unknowns():
+    from app.core import icon_service
+    from check_icon_references_v1 import Catalog, iter_references
+
+    snapshot = icon_service.build_snapshot([d for _, _, d in build_records("2026001.0")])
+    catalog = Catalog(json.loads(snapshot.bundle), snapshot.manifest)
+    for ok in ("Home", "file-text", "glyph:House", "app:system", "app:administration"):
+        assert catalog.problem(ok) is None, ok
+    assert catalog.problem("glyph:GibtEsNicht") and catalog.problem("app:nix") and catalog.problem("foo:Home") and catalog.problem("sys:nix")
+    assert catalog.problem("Home", "blau") is None and catalog.problem("Home", "kein_schema")
+    menu = {"VERTIKAL": {"g": {"label": "A", "icon": "app:system"}, "h": {"label": "B"}}}
+    assert list(iter_references("sys_menudaten", menu)) == [("VERTIKAL.A", "app:system", None)]
+    frame = {"ROOT": {"TAB_ELEMENTS": {"t": {"HEAD": "H", "ICON": "glyph:Image", "ICON_COLOR": "blau"}}}}
+    assert list(iter_references("sys_framedaten", frame)) == [("TAB_ELEMENTS.H", "glyph:Image", "blau")]
+
+
 def test_every_frame_field_is_a_field_the_guard_understands():
     import seed_icon_dialogs_v1 as seed
 

@@ -77,6 +77,12 @@
   background: var(--block-tabs-std-tab-hover-bg-color, var(--state-hover));
 }
 
+.pdvm-tabs__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+}
+
 .pdvm-tabs__tab--active {
   background: var(--block-tabs-std-tab-active-bg-color, var(--color-background-primary));
   color: var(--block-tabs-std-tab-active-text-color, var(--color-text-primary));
