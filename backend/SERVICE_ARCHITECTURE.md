@@ -75,7 +75,7 @@ Registriert in `app/main.py`:
 | `/api/public` | `public_frames.py` (`GET /login-frames`, ohne Token: die drei Login-Frames; Allowlist, Typprüfung und Laden in `public_frame_service.py`, Begrenzung je IP über `rate_limit.py`, Regel 2.15) |
 | `/api/credentials` | `credentials.py` (Zugangsdaten setzen/Status, nur Admin, write-only) |
 | `/api/icons` | `icons.py` (`GET /manifest`, `/bundle/{hash}.json`, `/file/{hash}`, `/app/{key}.svg` ohne Token, inhaltsadressiert gecacht, Begrenzung je IP; `GET /catalog` angemeldet; `POST /upload` nur `superadmin`; Logik in `icon_service.py`, Regel 1.25) |
-| `/api/access` | `access.py` (`GET /me` wirksame Rollen/Rechte der Sitzung, `GET /rights` Rechtekatalog, `GET /audit` Verstöße (nur superadmin), `GET /members`, `POST /members/add` per E-Mail, `PUT /members/{uid}` Mandantenrollen und Profile; Recht `admin.benutzer`; Logik in `mandant_member_service.py`, Regel 1.26) |
+| `/api/access` | `access.py` (`GET /me` wirksame Rollen/Rechte der Sitzung, `GET /rights` Rechtekatalog, `GET /catalog/{quelle}` Auswahllisten der Berechtigungs-Controls (`access_catalog`), `GET /audit` Verstöße (nur superadmin), `GET /members`, `POST /members/add` per E-Mail, `PUT /members/{uid}` Mandantenrollen und Profile; Recht `admin.benutzer`; Logik in `mandant_member_service.py`, Regel 1.26) |
 | `/api/control`, `/api/import`, `/api/releases` | `control_dict.py`, `import_data.py`, `releases.py` |
 | `/api/layout` | `layout.py` (Theming inkl. `preferences/theme` und `preferences/icon`, siehe [THEMING_SYSTEM.md](../docs/specs/THEMING_SYSTEM.md)) |
 

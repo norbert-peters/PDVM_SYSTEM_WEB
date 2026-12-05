@@ -15,6 +15,7 @@ nicht gefiltert), `enforce` filtert und verweigert (`AccessDeniedError`).
 """
 from __future__ import annotations
 
+import json
 import uuid
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
@@ -107,24 +108,39 @@ def condition(snap: access_service.AccessSnapshot, table: Any, level: str, stich
     return "(" + " OR ".join(ors) + ")"
 
 
+def mandant_condition(gcs: Any, table: Any) -> str:
+    """Harte Regel (unabhaengig vom Modus): `asy_rechte` liegt in der Auth-DB, ein `admin` sieht nur die Saetze seines Mandanten."""
+    if gcs is None or str(table or "").strip().lower() != ar.USER_RIGHTS_TABLE:
+        return ""
+    snap = access_service.peek(gcs)
+    if snap is not None and snap.unrestricted:
+        return ""
+    try:
+        mandant = str(uuid.UUID(str(getattr(gcs, "mandant_guid", ""))))
+    except (ValueError, AttributeError):
+        return "FALSE"
+    return "daten @> '" + json.dumps({"ROOT": {"MANDANT": mandant}}) + "'::jsonb"
+
+
+def _join(*parts: str) -> str:
+    parts = tuple(p for p in parts if p)
+    if "FALSE" in parts:
+        return "FALSE"
+    return " AND ".join(parts) if len(parts) > 1 else (parts[0] if parts else "")
+
+
 async def list_condition(gcs: Any, table: Any, level: str = "r", *, alias: str = "") -> str:
-    """Bedingung fuer Listen: nur im Modus `enforce` (sonst leer)."""
+    """Bedingung fuer Listen: Mandantenregel immer, Datenbereich nur im Modus `enforce`."""
     if gcs is None:
         return ""
+    hard = mandant_condition(gcs, table)
     snap = await access_service.get_access(gcs)
     if snap.mode != "enforce":
-        return ""
-    return condition(snap, table, level, stichtag_of(gcs), alias=alias)
+        return hard
+    return _join(hard, condition(snap, table, level, stichtag_of(gcs), alias=alias))
 
 
-async def row_allowed(gcs: Any, table: Any, uid: Any, level: str = "r") -> bool:
-    """Liegt der bestehende Satz zum Stichtag im Datenbereich? (ohne Einschraenkung ohne Datenbankzugriff)"""
-    if gcs is None:
-        return True
-    snap = await access_service.get_access(gcs)
-    if snap.mode == "off":
-        return True
-    cond = condition(snap, table, level, stichtag_of(gcs))
+async def _matches(gcs: Any, table: Any, uid: Any, cond: str) -> bool:
     if not cond:
         return True
     if cond == "FALSE":
@@ -134,10 +150,23 @@ async def row_allowed(gcs: Any, table: Any, uid: Any, level: str = "r") -> bool:
         return bool(await conn.fetchval(f"SELECT 1 FROM {str(table).strip().lower()} WHERE uid = $1 AND {cond}", uuid.UUID(str(uid))))
 
 
-async def require_row(gcs: Any, table: Any, uid: Any, level: str = "r", *, action: str = "") -> bool:
-    """Prueft einen bestehenden Satz; Verstoss: `audit` protokolliert und erlaubt, `enforce` liefert False (Aufrufer: nicht gefunden)."""
+async def row_allowed(gcs: Any, table: Any, uid: Any, level: str = "r") -> bool:
+    """Liegt der bestehende Satz im Datenbereich (Stichtag) und, bei `asy_rechte`, im Mandanten? (ohne Einschraenkung ohne Datenbankzugriff)"""
     if gcs is None:
         return True
+    snap = await access_service.get_access(gcs)
+    cond = "" if snap.mode == "off" else condition(snap, table, level, stichtag_of(gcs))
+    return await _matches(gcs, table, uid, _join(mandant_condition(gcs, table), cond))
+
+
+async def require_row(gcs: Any, table: Any, uid: Any, level: str = "r", *, action: str = "") -> bool:
+    """Prueft einen bestehenden Satz; Verstoss gegen den Datenbereich: `audit` protokolliert und erlaubt, `enforce` liefert False
+    (Aufrufer: nicht gefunden). Die Mandantenregel gilt in jedem Modus."""
+    if gcs is None:
+        return True
+    hard = mandant_condition(gcs, table)
+    if hard and not await _matches(gcs, table, uid, hard):
+        return False
     snap = await access_service.get_access(gcs)
     if snap.mode == "off" or await row_allowed(gcs, table, uid, level):
         return True

@@ -19,6 +19,11 @@ MANDANT_VIEW_GUID = "c41a7b92-6e0d-4f35-8b18-2d9f3a6e5c07"
 # Tabellen, deren Saetze nicht ueber den generischen Dialog („Neuer Satz“) angelegt werden duerfen.
 DIALOG_CREATE_BLOCKED_TABLES: Dict[str, str] = {
     MANDANT_TABLE: "Mandanten werden im Dashboard über „Neuer Mandant“ angelegt (nur Superadmin).",
+    "asy_rechte": "Rechtesätze entstehen mit dem Benutzer bzw. über „Benutzer hinzufügen“ (Berechtigungen).",
+    "sys_rechte": "Katalogsätze der Berechtigungen legt das Seed-Werkzeug an (seed_access_v1.py).",
+    "sys_rollen": "Katalogsätze der Berechtigungen legt das Seed-Werkzeug an (seed_access_v1.py).",
+    "sys_anwendungen": "Katalogsätze der Berechtigungen legt das Seed-Werkzeug an (seed_access_v1.py).",
+    "sys_zugriffsprofile": "Katalogsätze der Berechtigungen legt das Seed-Werkzeug an (seed_access_v1.py).",
 }
 
 

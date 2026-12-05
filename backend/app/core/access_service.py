@@ -176,6 +176,7 @@ async def load_catalog(system_pool: Any) -> Catalog:
                 roles[key] = {
                     "scope": root.get("SCOPE") or "system", "implies": parse_roles(root.get("IMPLIES")),
                     "delegable_by": parse_roles(root.get("DELEGABLE_BY")), "rights": dict(_as_dict(daten.get("RIGHTS"))),
+                    "labels": {lang: str(_as_dict(daten.get(lang)).get("LABEL") or "") for lang in ar.LANGUAGES},
                 }
         for row in await PdvmDatabase(ar.RIGHTS_TABLE, system_pool=system_pool).get_all(where=ACTIVE_ROWS):
             daten = _as_dict(row.get("daten"))

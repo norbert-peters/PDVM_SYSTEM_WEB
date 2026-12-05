@@ -81,6 +81,31 @@ async def save_member_rights(gcs: Any, user_uid: str, roles: List[str], profiles
     return {"uid": uid, "roles": daten["ACCESS"]["ROLES"], "profiles": daten["ACCESS"]["PROFILES"]}
 
 
+async def ensure_rights_for_new_user(user_uid: Any, user_daten: Any) -> int:
+    """Neuer Benutzer: je Mandant aus `MANDANTEN.LIST` einen Rechtesatz ohne Rollen anlegen, damit er in der Rechteverwaltung erscheint.
+
+    Interner Aufruf ohne Sitzung (Basissatz ohne Rechte, keine Rechteerweiterung); vorhandene Saetze bleiben.
+    """
+    uid = str(uuid.UUID(str(user_uid)))
+    created = 0
+    for mandant in user_access.mandant_ids(user_daten):
+        try:
+            rights_uid = uuid.UUID(ar.user_rights_uid(uid, mandant))
+        except ValueError:
+            continue
+        if await PdvmDatabase(ar.USER_RIGHTS_TABLE).get_by_uid(rights_uid) is not None:
+            continue
+        name = str(_as_dict(_as_dict(user_daten).get("ROOT")).get("SELF_NAME") or uid)
+        await create_record_central(
+            table_name=ar.USER_RIGHTS_TABLE, uid=rights_uid, name=name, gcs=None,
+            daten=ar.build_user_rights(uid, mandant, name, [], [], now_pdvm_str()),
+        )
+        created += 1
+    if created:
+        access_service.invalidate_access()
+    return created
+
+
 async def add_user_by_email(gcs: Any, email: str) -> Dict[str, Any]:
     """Bestehenden Benutzer zum angemeldeten Mandanten hinzufuegen. Die Antwort verraet nur: hinzugefuegt, schon Mitglied
     oder nicht gefunden (keine Benutzer-Aufzaehlung)."""

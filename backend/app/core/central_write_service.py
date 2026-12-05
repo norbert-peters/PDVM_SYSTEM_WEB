@@ -283,6 +283,10 @@ async def create_record_central(
         )
     _access_guard().after_write(table_name)
     await _access_index().after_write(table_name, uid_obj, daten, system_pool=resolved_system_pool, mandant_pool=resolved_mandant_pool)
+    if gcs is not None and _user_access().is_user_table(table_name):
+        from app.core import mandant_member_service  # Lazy: importiert diesen Gateway
+
+        await mandant_member_service.ensure_rights_for_new_user(uid_obj, daten)
     return created
 
 

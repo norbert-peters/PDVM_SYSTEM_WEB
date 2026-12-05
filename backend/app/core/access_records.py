@@ -32,6 +32,8 @@ _LEVEL_RANK = {"r": 1, "w": 2}
 ROLE_SCOPES = ("system", "mandant")
 RIGHT_KINDS = ("app", "funktion", "daten")
 APPLICATION_KINDS = ("app", "start")
+# Gruppen, die ein Dialog als Ganzes ersetzt (Zeilen koennen entfallen; `set_value` loescht nie): Tabelle -> Gruppen (Phase 5)
+REPLACE_GROUPS = {PROFILE_TABLE: ("GRANTS",), PROFILE_TEMPLATE_TABLE: ("GRANTS",), ROLES_TABLE: ("RIGHTS",)}
 ACCESS_MODES = ("off", "audit", "enforce")
 DEFAULT_ACCESS_MODE = "audit"
 

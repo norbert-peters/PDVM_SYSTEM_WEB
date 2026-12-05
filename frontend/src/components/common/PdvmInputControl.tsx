@@ -9,6 +9,7 @@ import { PdvmTextEditorModal } from './PdvmTextEditorModal'
 import { PdvmIconPicker, type IconPickerKind } from './PdvmIconPicker'
 import { PdvmIconColorInput } from './PdvmIconColorInput'
 import { PdvmIconUpload } from './PdvmIconUpload'
+import { PdvmAccessMap, PdvmAccessPicker, PdvmGrantList, PdvmStringList } from './PdvmAccessControls'
 import { dateToPdvmFloat, pdvmFloatToDate, pdvmNowFloat } from '../../utils/pdvmDateTime'
 import { readRootCssVar } from '../../utils/themeTokens'
 import './PdvmInputControl.css'
@@ -26,6 +27,7 @@ export type PdvmInputType = 'string' | 'number' | 'text' | 'dropdown' | 'multi_d
   | 'action' | 'info'
   // Icons (Regel 1.25): Referenz waehlen, Farbschema waehlen, Datei fuer ein individuelles Icon (siehe PdvmIconPicker u. a.)
   | 'icon_picker' | 'icon_color' | 'icon_upload'
+  | 'access_picker' | 'access_map' | 'grant_list' | 'string_list'
 
 export type PdvmDropdownOption = { value: string; label: string; disabled?: boolean }
 export type PdvmElementDefinition = {
@@ -272,6 +274,7 @@ function normalizeInputType(value: any): PdvmInputType {
   if (t === 'text_popup') return 'text_popup'
   if (t === 'action' || t === 'info') return t
   if (t === 'icon_picker' || t === 'icon_color' || t === 'icon_upload') return t
+  if (t === 'access_picker' || t === 'access_map' || t === 'grant_list' || t === 'string_list') return t
   return 'string'
 }
 
@@ -1423,6 +1426,31 @@ export function PdvmInputControl(props: {
         {effectiveType === 'icon_upload' ? (
           <PdvmIconUpload id={props.id} value={stringValue} disabled={disabled} onChange={props.onChange} />
         ) : null}
+
+        {effectiveType === 'access_picker' ? (
+          <PdvmAccessPicker
+            id={props.id}
+            value={props.value}
+            source={String(asObject(readCfgValue(props.resolvedConfigs, ['access_picker'])).source || '')}
+            disabled={disabled}
+            onChange={props.onChange}
+          />
+        ) : null}
+
+        {effectiveType === 'access_map' ? (
+          <PdvmAccessMap
+            id={props.id}
+            value={props.value}
+            source={String(asObject(readCfgValue(props.resolvedConfigs, ['access_map'])).source || '')}
+            kind={asObject(readCfgValue(props.resolvedConfigs, ['access_map'])).kind === 'level' ? 'level' : 'bool'}
+            disabled={disabled}
+            onChange={props.onChange}
+          />
+        ) : null}
+
+        {effectiveType === 'grant_list' ? <PdvmGrantList id={props.id} value={props.value} disabled={disabled} onChange={props.onChange} /> : null}
+
+        {effectiveType === 'string_list' ? <PdvmStringList id={props.id} value={props.value} disabled={disabled} onChange={props.onChange} /> : null}
 
         {effectiveType === 'password' ? (
           <PdvmSecretInput

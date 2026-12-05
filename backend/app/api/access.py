@@ -3,6 +3,7 @@ Zugriff und Mitglieder API (Berechtigungskonzept Phase 1)
 
 - GET  /api/access/me                 wirksame Rollen, Rechte und Modus der Sitzung (Frontend)
 - GET  /api/access/rights             Rechtekatalog (Auswahl im Menue-Editor)
+- GET  /api/access/catalog/{quelle}   Auswahllisten der Berechtigungs-Controls (Rollen, Profile, Rechte, Anwendungen, Dimensionen)
 - GET  /api/access/audit              Verstoesse im Modus audit/enforce (nur superadmin)
 - GET  /api/access/members            Mitglieder des angemeldeten Mandanten (Recht admin.benutzer)
 - POST /api/access/members/add        bestehenden Benutzer per E-Mail zum Mandanten hinzufuegen
@@ -16,7 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.api.gcs import get_gcs_instance
-from app.core import access_service, mandant_member_service
+from app.core import access_catalog, access_service, mandant_member_service
 from app.core.access_errors import AccessDeniedError
 
 router = APIRouter()
@@ -52,6 +53,15 @@ async def get_my_access(gcs=Depends(get_gcs_instance)):
 async def get_rights_catalog(gcs=Depends(get_gcs_instance)):
     """Rechtekatalog (Schlüssel, Art, Bezeichnungen) für Auswahlfelder, z. B. `right` am Menüeintrag."""
     return {"rights": await access_service.list_rights(gcs)}
+
+
+@router.get("/catalog/{source}")
+async def get_catalog_options(source: str, language: str = "DE-DE", gcs=Depends(get_gcs_instance)):
+    """Auswahllisten für die Berechtigungs-Controls (Rollen, Profile, Rechte, Anwendungen, Dimensionen)."""
+    try:
+        return {"source": source, "options": await access_catalog.options(gcs, source, language)}
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
 
 
 @router.get("/audit")

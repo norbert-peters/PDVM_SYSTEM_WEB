@@ -1295,6 +1295,14 @@ export interface AccessRight {
 export const accessAPI = {
   me: async (): Promise<AccessMe> => (await api.get('/access/me')).data,
   rights: async (): Promise<AccessRight[]> => (await api.get('/access/rights')).data.rights,
+  /** Auswahlliste der Berechtigungs-Controls (Rollen, Profile, Rechte, Anwendungen, Dimensionen) */
+  catalog: async (source: string): Promise<AccessCatalogOption[]> => (await api.get(`/access/catalog/${encodeURIComponent(source)}`)).data.options,
+}
+
+export interface AccessCatalogOption {
+  value: string
+  label: string
+  disabled?: boolean
 }
 
 // Default export for backward compatibility

@@ -28,7 +28,7 @@ from app.core.control_runtime_service import (
 from app.core.central_write_service import create_record_central, update_record_central
 from app.core.pdvm_central_datenbank import PdvmCentralDatabase
 from app.core.pdvm_central_benutzer import PdvmCentralBenutzer
-from app.core import access_data, access_service, user_access
+from app.core import access_data, access_records, access_service, user_access
 from app.core.database import DatabasePool
 from app.core.dialog_frame_helpers import (
     _as_object,
@@ -978,6 +978,12 @@ async def update_dialog_record_central(
             if central.historisch and value_timeline:
                 for ts_value, timeline_value in value_timeline:
                     central.set_value(str(gruppe), str(feld), timeline_value, ab_zeit=ts_value)
+
+    # Gruppen, deren Zeilen der Dialog entfernen kann (Berechtigungen/Rechte der Rolle): als Ganzes ersetzen
+    for group in access_records.REPLACE_GROUPS.get(table_norm, ()):
+        submitted = daten_to_store.get(group)
+        if isinstance(submitted, dict):
+            central.set_group(group, submitted)
 
     await central.save_all_values(gcs=gcs)
 

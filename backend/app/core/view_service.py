@@ -252,6 +252,21 @@ async def load_view_definition(gcs: PdvmCentralSystemsteuerung, view_guid: uuid.
     }
 
 
+async def _unactivated_users(rows: List[Dict[str, Any]]) -> set:
+    """UIDs der Benutzer ohne Passwort (Konto noch nicht aktiviert, Regel 1.26); eine Abfrage je Liste."""
+    uids = []
+    for r in rows:
+        try:
+            uids.append(uuid.UUID(str(r.get("uid"))))
+        except ValueError:
+            continue
+    if not uids:
+        return set()
+    async with PdvmDatabase("asy_benutzer").get_pool().acquire() as conn:
+        found = await conn.fetch("SELECT uid FROM asy_benutzer WHERE uid = ANY($1::uuid[]) AND COALESCE(passwort, '') = ''", uids)
+    return {str(r["uid"]) for r in found}
+
+
 async def load_view_base_rows(
     gcs: PdvmCentralSystemsteuerung,
     table_name: str,
@@ -468,6 +483,7 @@ async def load_view_base_rows(
     # Spezialfall: gruppe=SYSTEM -> Spaltenwerte kommen aus DB-Spalten (nicht aus JSONB)
     out: List[Dict[str, Any]] = []
     stichtag_pdvm_val = float(gcs.stichtag)
+    unactivated = await _unactivated_users(rows) if user_access.is_user_table(table_name) else None
 
     for r in rows:
         if _is_excluded_uid(r.get("uid")):
@@ -498,6 +514,9 @@ async def load_view_base_rows(
                 system_group[str(k).upper()] = system_group[k]
             except Exception:
                 pass
+
+        if unactivated is not None:
+            system_group["ACTIVATED"] = str(r.get("uid")) not in unactivated  # Konto aktiviert (Passwort gesetzt), Spalte der View
 
         # Merge: falls SYSTEM im JSON existiert, bleibt es erhalten und wird ergänzt
         # Daten nicht mutieren: Output-Daten sind eine neue Struktur

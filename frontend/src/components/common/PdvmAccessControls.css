@@ -1,0 +1,84 @@
+/* Berechtigungs-Controls (Auswahl, Zuordnung, Berechtigungsliste): nur Variablen, keine Farbliterale */
+.pdvm-access {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pdvm-access__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-primary);
+}
+
+.pdvm-access__row,
+.pdvm-access__scope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pdvm-access__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--color-text-secondary);
+}
+
+.pdvm-access__scope .pdvm-access__name {
+  flex: 0 0 auto;
+}
+
+.pdvm-access__grant {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--border-radius-md);
+}
+
+.pdvm-access__select,
+.pdvm-access__input,
+.pdvm-access__btn {
+  padding: 6px 10px;
+  border: 1px solid var(--color-border-medium);
+  border-radius: var(--border-radius-md);
+  background: var(--color-background-primary);
+  color: var(--color-text-primary);
+}
+
+.pdvm-access__select--wide {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pdvm-access__input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pdvm-access__btn {
+  cursor: pointer;
+}
+
+.pdvm-access__btn:hover:not(:disabled) {
+  background: var(--state-hover);
+}
+
+.pdvm-access__select:disabled,
+.pdvm-access__input:disabled,
+.pdvm-access__btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pdvm-access__hint {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.pdvm-access__error {
+  color: var(--color-error-text);
+  font-size: 12px;
+}

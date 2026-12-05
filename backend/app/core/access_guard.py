@@ -78,6 +78,21 @@ def _check_within_own_rights(snapshot: access_service.AccessSnapshot, grants: An
             raise AccessDeniedError(f"{what}: Das Recht '{right}' ({level}) geht über die eigenen Rechte hinaus")
 
 
+def _complete_profile_shell(daten: Dict[str, Any]) -> Dict[str, Any]:
+    """Neues Profil ueber „Neuer Satz“ (Dialog): der eingegebene Name wird Schluessel, Vorgaben fuer Art, Herkunft und leere Berechtigungen."""
+    out = dict(daten)
+    root = dict(_as_dict(out.get("ROOT")))
+    if not str(root.get("KEY") or "").strip() and str(root.get("SELF_NAME") or "").strip():
+        root["KEY"] = str(root["SELF_NAME"]).strip()
+        root.setdefault("KIND", "PROFILE")
+        root.setdefault("ACTIVE", True)
+        root.setdefault("SOURCE", "mandant")
+    out["ROOT"] = root
+    if not isinstance(out.get("GRANTS"), dict):
+        out["GRANTS"] = {}
+    return out
+
+
 async def guard_write(*, table: str, uid: Any, new_daten: Dict[str, Any], old_daten: Optional[Dict[str, Any]], gcs: Any) -> Dict[str, Any]:
     """Prueft einen Schreibzugriff; liefert die zu speichernden Daten. Ohne Session keine Pruefung."""
     table = str(table or "").strip().lower()
@@ -85,6 +100,8 @@ async def guard_write(*, table: str, uid: Any, new_daten: Dict[str, Any], old_da
     guarded = SUPERADMIN_TABLES | {ar.USER_RIGHTS_TABLE, ar.PROFILE_TABLE, MANDANT_TABLE}
     if gcs is None or str(uid_obj) in RESERVED_UIDS or table not in guarded:
         return new_daten
+    if table == ar.PROFILE_TABLE and old_daten is None:
+        new_daten = _complete_profile_shell(new_daten)
     snapshot = await access_service.get_access(gcs)
     if snapshot.unrestricted:
         errors = _validate(table, new_daten)

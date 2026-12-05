@@ -341,10 +341,11 @@ function buildFlatPicControl(params: {
 
 function normalizePicType(
   value: any
-): 'string' | 'number' | 'text' | 'text_popup' | 'dropdown' | 'multi_dropdown' | 'true_false' | 'datetime' | 'date' | 'time' | 'go_select_view' | 'action' | 'info' | 'element_list' | 'group_list' | 'color' | 'css_length' | 'css_border' | 'font_family' | 'theme_preview' | 'password' | 'icon_picker' | 'icon_color' | 'icon_upload' {
+): 'string' | 'number' | 'text' | 'text_popup' | 'dropdown' | 'multi_dropdown' | 'true_false' | 'datetime' | 'date' | 'time' | 'go_select_view' | 'action' | 'info' | 'element_list' | 'group_list' | 'color' | 'css_length' | 'css_border' | 'font_family' | 'theme_preview' | 'password' | 'icon_picker' | 'icon_color' | 'icon_upload' | 'access_picker' | 'access_map' | 'grant_list' | 'string_list' {
   const t = String(value || '').trim().toLowerCase()
   if (t === 'password') return 'password'
   if (t === 'icon_picker' || t === 'icon_color' || t === 'icon_upload') return t
+  if (t === 'access_picker' || t === 'access_map' || t === 'grant_list' || t === 'string_list') return t
   // password_input gehoert nur in fluechtige Login-Frames (nicht gespeichert); im Dialog wird das Feld nicht dargestellt
   // (Typ info ohne info-Konfiguration bleibt unsichtbar), damit nie ein Passwort in einen Datensatz gelangt.
   if (t === 'password_input') return 'info'
@@ -1322,6 +1323,12 @@ function isElementCollectionType(typeRaw: any): boolean {
   return t === 'element_list' || t === 'group_list'
 }
 
+/** Controls der Berechtigungen, deren Wert die ganze Gruppe ist (GRANTS, RIGHTS), wenn Gruppe und Feld gleich heissen. */
+function isGroupValueType(typeRaw: any): boolean {
+  const t = normalizePicType(typeRaw)
+  return t === 'grant_list' || t === 'access_map'
+}
+
 function getControlValueForRender(
   currentDaten: Record<string, any>,
   gruppe: string,
@@ -1330,6 +1337,9 @@ function getControlValueForRender(
   sourcePath?: string,
 ): any {
   const direct = getControlBoundValue(currentDaten, sourcePath, gruppe, feld)
+  if (isGroupValueType(typeRaw) && gruppe && feld && gruppe.toUpperCase() === feld.toUpperCase()) {
+    return asObject(getFieldValue(getControlSourceRoot(currentDaten, sourcePath), '__ROOT__', gruppe))
+  }
   if (!isElementCollectionType(typeRaw)) return direct
 
   const sourceRoot = getControlSourceRoot(currentDaten, sourcePath)
@@ -1355,6 +1365,9 @@ function setControlValueFromEdit(
   value: any,
   sourcePath?: string,
 ): Record<string, any> {
+  if (isGroupValueType(typeRaw) && gruppe && feld && gruppe.toUpperCase() === feld.toUpperCase()) {
+    return setControlBoundValue(asObject(base), sourcePath, '__ROOT__', gruppe, asObject(value))
+  }
   if (isElementCollectionType(typeRaw) && gruppe && feld && (gruppe.toUpperCase() === feld.toUpperCase() || groupPathEndsWithField(gruppe, feld))) {
     return setControlBoundValue(asObject(base), sourcePath, '__ROOT__', gruppe, asObject(value))
   }

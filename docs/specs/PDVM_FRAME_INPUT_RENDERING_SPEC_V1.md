@@ -150,3 +150,9 @@ Mehrzeilige Texte (Mailtexte, Beschreibungen) sind in einem 3-zeiligen Feld unha
 
 - **Typen:** `icon_picker` (Referenz eines Icons; `CONFIGS.icon_picker.kinds`), `icon_color` (Schlüssel eines Farbschemas; `CONFIGS.icon_color.source` = `glyph` oder `scheme`) und `icon_upload` (Datei als SVG-Text oder PNG-Base64). Sie sind in `PdvmInputType`, `normalizeInputType`, `normalizePicType` (Dialog) und `SIMPLE_FIELD_TYPES` eingetragen; es gibt keine Typ-Registrierung im Backend.
 - **Daten:** Katalog, Farben und Dateien kommen aus `/api/icons` (Manifest, Katalog); der Katalog wird erst geladen, wenn ein Control ihn braucht. Details, Verwaltungsdialog und Schreib-Guard: `PDVM_ICONS_SPEC_V1.md` Abschnitt 11.
+
+## 13. Berechtigungs-Controls: `access_picker`, `access_map`, `grant_list`, `string_list` (umgesetzt 2026-12-05, Regel 1.26)
+
+- **Typen:** `access_picker` (Mehrfachauswahl von Schlüsseln, `CONFIGS.access_picker.source` = `roles_mandant`, `roles_all`, `profiles`), `access_map` (Schlüssel → Wert, `CONFIGS.access_map.source` = `apps` oder `rights`, `kind` = `bool` für freigegeben/gesperrt oder `level` für lesen/Zugriff), `grant_list` (Berechtigungen eines Profils: Recht, Stufe und Datenbereich je Dimension) und `string_list` (Texte, mit Komma eingegeben). Eingetragen in `PdvmInputType`, `normalizeInputType` und `normalizePicType` (Dialog); nicht in `SIMPLE_FIELD_TYPES` (nur im Dialog, nicht in einfachen Frame-Formularen). Es gibt keine Typ-Registrierung im Backend.
+- **Daten:** Die Auswahllisten stammen aus den Katalogtabellen über `GET /api/access/catalog/{quelle}` (`access_catalog`), nicht aus Frame- oder Controldaten.
+- **Gruppenwert:** `grant_list` und `access_map` dürfen die ganze Gruppe als Wert tragen (`GRUPPE` = `FIELD`, z. B. `GRANTS`/`GRANTS`, `RIGHTS`/`RIGHTS`); der Dialog liest und schreibt dann die Gruppe als Objekt und ersetzt sie beim Speichern als Ganzes (`access_records.REPLACE_GROUPS`).
