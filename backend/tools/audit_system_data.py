@@ -260,6 +260,9 @@ async def audit_db(host_url, db: str, rep: Report) -> None:
             cols = {r["column_name"] for r in await conn.fetch(
                 "select column_name from information_schema.columns where table_schema='public' and table_name=$1", t)}
             if not {"uid", "daten", "name"} <= cols:
+                if t == "msy_zugriff":
+                    rep.stats[db][t] = await conn.fetchval(f'select count(*) from "{t}"')  # dokumentierte Ausnahme: technische Index-Tabelle (Konzept 5.1)
+                    continue
                 rep.add(db, "1.1", t, "Tabelle folgt nicht dem einheitlichen Layout (uid/daten/name)")
                 continue
             if "_" not in t:

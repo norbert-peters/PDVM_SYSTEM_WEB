@@ -35,6 +35,20 @@ def _access_guard():
     return access_guard
 
 
+def _access_data():
+    # Lazy: Datenbereiche je Satz (Berechtigungskonzept, Phase 4)
+    from app.core import access_data
+
+    return access_data
+
+
+def _access_index():
+    # Lazy: Zugriffsindex msy_zugriff (Berechtigungskonzept, Phase 4)
+    from app.core import access_index
+
+    return access_index
+
+
 def _text_templates():
     # Lazy: text_template_service importiert diesen Gateway.
     from app.core import text_template_service
@@ -156,6 +170,10 @@ async def update_record_central(
         old_row = await db.get_by_uid(uid_obj)
         daten = await _access_guard().guard_write(
             table=table_name, uid=uid_obj, new_daten=daten, old_daten=(old_row or {}).get("daten"), gcs=gcs)
+    if gcs is not None and _access_data().applies(gcs, table_name):
+        old_row = await db.get_by_uid(uid_obj)
+        await _access_data().guard_write(
+            table=table_name, uid=uid_obj, old_daten=(old_row or {}).get("daten"), new_daten=daten, gcs=gcs, system_pool=resolved_system_pool)
     resolved_actor_user_uid, resolved_actor_ip = resolve_actor_context(
         gcs=gcs,
         actor_user_uid=actor_user_uid,
@@ -183,6 +201,7 @@ async def update_record_central(
         )
     if result is not None:
         _access_guard().after_write(table_name)
+        await _access_index().after_write(table_name, uid_obj, daten, system_pool=resolved_system_pool, mandant_pool=resolved_mandant_pool)
     return result
 
 
@@ -240,6 +259,9 @@ async def create_record_central(
         daten = _user_access().prepare_new_user(gcs, daten)
     if gcs is not None and _access_guard().is_watched(table_name):
         daten = await _access_guard().guard_write(table=table_name, uid=uid_obj, new_daten=daten, old_daten=None, gcs=gcs)
+    if gcs is not None and _access_data().applies(gcs, table_name):
+        await _access_data().guard_write(
+            table=table_name, uid=uid_obj, old_daten=None, new_daten=daten, gcs=gcs, system_pool=resolved_system_pool)
 
     created = await db.create(
         uid=uid_obj,
@@ -260,6 +282,7 @@ async def create_record_central(
             system_pool=resolved_system_pool, mandant_pool=resolved_mandant_pool,
         )
     _access_guard().after_write(table_name)
+    await _access_index().after_write(table_name, uid_obj, daten, system_pool=resolved_system_pool, mandant_pool=resolved_mandant_pool)
     return created
 
 
@@ -294,6 +317,12 @@ async def delete_record_central(
         old_row = await db.get_by_uid(uid_obj)
         _user_access().guard_user_delete(gcs, uid_obj, (old_row or {}).get("daten"))
     _access_guard().guard_delete(gcs, table_name)
+    if gcs is not None and _access_data().applies(gcs, table_name):
+        old_row = await db.get_by_uid(uid_obj)
+        await _access_data().guard_write(
+            table=table_name, uid=uid_obj, old_daten=(old_row or {}).get("daten"), new_daten=None, gcs=gcs, system_pool=resolved_system_pool)
     result = await db.delete(uid_obj, soft_delete=soft_delete)
     _access_guard().after_write(table_name)
+    if result:
+        await _access_index().after_delete(table_name, uid_obj, system_pool=resolved_system_pool, mandant_pool=resolved_mandant_pool)
     return result

@@ -142,6 +142,11 @@ async def ensure_mandant_tables(mandant_id: str, mandant_db_url: str, mandant_re
             logger.info(f"🎉 {created_count} Tabelle(n) für Mandant '{mandant_record['name']}' erstellt")
         else:
             logger.info(f"✓ Alle Tabellen für Mandant '{mandant_record['name']}' bereits vorhanden")
+
+        # Zugriffsindex (Berechtigungskonzept Phase 4): technische Tabelle ohne Standardschema
+        from app.core.access_index import ensure_table_conn
+
+        await ensure_table_conn(conn)
     
     finally:
         await conn.close()

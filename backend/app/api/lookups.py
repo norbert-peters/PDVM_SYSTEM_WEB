@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from app.core import access_service, user_access
+from app.core import access_data, access_service, user_access
 from app.core.security import get_current_user
 from app.core.pdvm_central_systemsteuerung import get_gcs_session
 from app.core.pdvm_datenbank import PdvmDatabase
@@ -82,6 +82,10 @@ async def get_lookup(
         user_condition = user_access.user_list_condition(gcs)
         if user_condition:
             where = f"({where}) AND {user_condition}" if where else user_condition
+
+    data_condition = await access_data.list_condition(gcs, t, "r")  # Datenbereich (Phase 4, nur enforce)
+    if data_condition:
+        where = f"({where}) AND {data_condition}" if where else data_condition
 
     db = PdvmDatabase(t, system_pool=gcs._system_pool, mandant_pool=gcs._mandant_pool)
     raw = await db.get_all(where=where, params=params, order_by="name ASC", limit=limit, offset=offset)

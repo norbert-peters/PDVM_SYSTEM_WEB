@@ -80,7 +80,7 @@ RIGHTS = [
 
 DIMENSIONS = [
     ("ABTEILUNG", DE_EN("Abteilung", "Department"), {
-        "tst_persondaten": {"PATH": "PERSDATEN.ABTEILUNG"},
+        "tst_persondaten": {"PATH": "ORGDATEN.ABTEILUNG"},
         "tst_finanzdaten": {"INHERIT_FROM": "tst_persondaten", "VIA_PATH": "FINANZDATEN.FINANZDATEN-FINANZDATEN"},
     }),
 ]

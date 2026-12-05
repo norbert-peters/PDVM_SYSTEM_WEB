@@ -11,7 +11,7 @@ from app.core.pdvm_datetime import datetime_to_pdvm
 from app.core.central_write_service import create_record_central, delete_record_central, update_record_central
 from app.core.pdvm_central_systemsteuerung import get_gcs_session
 from app.core.security import get_current_user
-from app.core import access_service, user_access
+from app.core import access_data, access_service, user_access
 from app.core.workflow_draft_access import WorkflowDraftAccess
 from app.core.workflow_draft_service import WorkflowDraftService, DRAFT_TABLE
 
@@ -165,6 +165,9 @@ async def read_all_records(
         user_condition = user_access.user_list_condition(gcs)
         if user_condition:
             where = f"{where} AND {user_condition}"
+    data_condition = await access_data.list_condition(gcs, table_name, "r")  # Datenbereich (Phase 4, nur enforce)
+    if data_condition:
+        where = f"{where} AND {data_condition}"
     rows = await db.get_all(where=where, order_by="modified_at DESC")
     return [
         {
@@ -231,6 +234,8 @@ async def read_record(
 
     if record and user_access.is_user_table(table_name) and not user_access.can_see_user(gcs, uid_obj, record.get("daten")):
         record = None
+    if record and not await access_data.require_row(gcs, table_name, uid_obj, "r", action="tables.read"):
+        record = None  # ausserhalb des Datenbereichs wie nicht vorhanden
 
     if not record:
         raise HTTPException(

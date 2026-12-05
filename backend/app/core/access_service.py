@@ -49,10 +49,19 @@ def invalidate_access() -> None:
 class Catalog:
     roles: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)  # key -> {scope, implies, rights, delegable_by}
     rights: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)  # key -> {kind, tables}
+    dimensions: Mapping[str, Mapping[str, Mapping[str, Any]]] = field(default_factory=dict)  # Dimension -> Tabelle -> {PATH | INHERIT_FROM, VIA_PATH}
 
     @property
     def empty(self) -> bool:
         return not self.roles
+
+    def table_dimensions(self) -> Dict[str, FrozenSet[str]]:
+        """Tabelle -> Dimensionen, die fuer sie gelten (eigenes Quellfeld oder vererbt)."""
+        out: Dict[str, set] = {}
+        for dim, tables in self.dimensions.items():
+            for table in tables:
+                out.setdefault(str(table), set()).add(dim)
+        return {t: frozenset(d) for t, d in out.items()}
 
     def scope_of(self, role: str) -> str:
         """Unbekannte Rollen bleiben global (wie bisher)."""
@@ -94,6 +103,8 @@ class AccessSnapshot:
     start_menu: str = ""  # Menue-GUID des Startmenues (Mandant ueberschreibt den Standard)
     table_rights: Mapping[str, str] = field(default_factory=dict)  # Tabelle -> Rechteschluessel (Katalog `sys_rechte.TABLES`)
     catalog_active: bool = False  # Rollen-/Rechtekatalog vorhanden; ohne ihn gibt es keine Tabellenpruefung (alte Rollenlogik)
+    role_rights: Mapping[str, str] = field(default_factory=dict)  # Rechte allein aus Rollen (ohne Datenbereich)
+    table_dimensions: Mapping[str, FrozenSet[str]] = field(default_factory=dict)  # Tabelle -> Dimensionen (Datenbereiche, Phase 4)
 
     def has_role(self, role: str) -> bool:
         return role in self.roles
@@ -155,6 +166,7 @@ async def load_catalog(system_pool: Any) -> Catalog:
         return hit[2]
     roles: Dict[str, Dict[str, Any]] = {}
     rights: Dict[str, Dict[str, Any]] = {}
+    dimensions: Dict[str, Dict[str, Dict[str, Any]]] = {}
     try:
         for row in await PdvmDatabase(ar.ROLES_TABLE, system_pool=system_pool).get_all(where=ACTIVE_ROWS):
             daten = _as_dict(row.get("daten"))
@@ -177,7 +189,17 @@ async def load_catalog(system_pool: Any) -> Catalog:
     except Exception as exc:  # Tabellen noch nicht angelegt (vor dem Seed) oder kein Systempool
         logger.info("Rollen-/Rechtekatalog nicht lesbar, es gilt die bisherige Rollenlogik: %s", exc)
         roles, rights = {}, {}
-    catalog = Catalog(roles, rights)
+    try:
+        for row in await PdvmDatabase(ar.DIMENSIONS_TABLE, system_pool=system_pool).get_all(where=ACTIVE_ROWS):
+            daten = _as_dict(row.get("daten"))
+            root = _as_dict(daten.get("ROOT"))
+            key = str(root.get("KEY") or "").strip().upper()
+            if key and root.get("ACTIVE") is not False:
+                dimensions[key] = {str(t).strip().lower(): dict(_as_dict(cfg)) for t, cfg in _as_dict(daten.get("TABLES")).items()}
+    except Exception as exc:  # ohne Dimensionen gibt es keine Datenbereiche, Rollen und Rechte gelten trotzdem
+        logger.info("Dimensionskatalog nicht lesbar: %s", exc)
+        dimensions = {}
+    catalog = Catalog(roles, rights, dimensions)
     _catalog_cache[id(system_pool)] = (time.monotonic(), _epoch, catalog)
     return catalog
 
@@ -252,6 +274,7 @@ def compose(
     for role in roles:
         for key, level in _as_dict((catalog.roles.get(role) or {}).get("rights")).items():
             rights[key] = ar.max_level(rights.get(key), level)
+    role_rights = dict(rights)  # ohne Datenbereich: Rechte aus Rollen gelten fuer alle Saetze
     grants: List[Grant] = []
     profile_uids: List[str] = []
     for profile in profiles:
@@ -279,6 +302,7 @@ def compose(
         unrestricted=unrestricted, legacy=is_legacy, mode=mode if mode in ar.ACCESS_MODES else ar.DEFAULT_ACCESS_MODE,
         apps=apps, app_menus=app_menus, start_menu=start_menu,
         table_rights=catalog.table_rights(), catalog_active=not catalog.empty,
+        role_rights=role_rights, table_dimensions=catalog.table_dimensions(),
     )
 
 

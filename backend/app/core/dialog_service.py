@@ -28,7 +28,7 @@ from app.core.control_runtime_service import (
 from app.core.central_write_service import create_record_central, update_record_central
 from app.core.pdvm_central_datenbank import PdvmCentralDatabase
 from app.core.pdvm_central_benutzer import PdvmCentralBenutzer
-from app.core import access_service, user_access
+from app.core import access_data, access_service, user_access
 from app.core.database import DatabasePool
 from app.core.dialog_frame_helpers import (
     _as_object,
@@ -684,7 +684,7 @@ async def list_public_table_names(pool) -> List[str]:
             ORDER BY table_name
             """
         )
-    return [str(r.get("table_name") or "").strip() for r in rows if str(r.get("table_name") or "").strip()]
+    return [name for name in (str(r.get("table_name") or "").strip() for r in rows) if name and name != "msy_zugriff"]  # Index-Tabelle ist kein Fachtabelle
 
 
 async def load_dialog_rows_uid_name(
@@ -707,6 +707,9 @@ async def load_dialog_rows_uid_name(
             return []
         where = user_access.user_list_condition(gcs)
 
+    data_condition = await access_data.list_condition(gcs, root_table, "r")  # Datenbereich (Phase 4, nur enforce)
+    if data_condition:
+        where = f"({where}) AND {data_condition}" if where else data_condition
     # MVP: keine Filter/Sort/Group Logik; nur Name/UID anzeigen.
     raw_rows = await db.get_all(where=where, order_by="name ASC", limit=limit, offset=offset)
 
@@ -764,6 +767,8 @@ async def load_dialog_record(
     row = await db.get_by_uid(record_uuid)
     if not row:
         raise KeyError(f"Datensatz nicht gefunden: {record_uuid}")
+    if not await access_data.require_row(gcs, root_table, record_uuid, "r", action="dialog.record"):
+        raise KeyError(f"Datensatz nicht gefunden: {record_uuid}")  # ausserhalb des Datenbereichs wie nicht vorhanden
 
     daten = row.get("daten") or {}
     table_norm = str(root_table).strip().lower()

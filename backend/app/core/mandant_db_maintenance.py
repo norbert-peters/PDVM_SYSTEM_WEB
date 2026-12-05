@@ -17,6 +17,7 @@ from datetime import datetime
 from app.core.pdvm_table_schema import PDVM_TABLE_COLUMNS, PDVM_TABLE_INDEXES, GILT_BIS_MAX
 from app.core.pdvm_datetime import datetime_to_pdvm, pdvm_to_str
 from app.core.feld_aenderungshistorie_service import FieldChangeHistoryService
+from app.core.access_index import TABLE as ZUGRIFF_TABLE, TECHNICAL_TABLES, ensure_table_conn as ensure_zugriff_table
 
 logger = logging.getLogger(__name__)
 
@@ -93,6 +94,12 @@ class MandantDatabaseMaintenance:
                     stats['errors'].append(f"{table_name}: {e}")
             
             # PHASE 2: Jetzt FEATURES aus Mandanten-Daten lesen (OHNE DB-Query!)
+            # Zugriffsindex (Berechtigungskonzept Phase 4): technische Tabelle ohne Standardschema, nicht Teil der Normalisierung
+            try:
+                await ensure_zugriff_table(conn)
+            except Exception as e:
+                logger.error(f"❌ Fehler bei Tabelle {ZUGRIFF_TABLE}: {e}")
+                stats['errors'].append(f"{ZUGRIFF_TABLE}: {e}")
             feature_tables = await self._get_feature_tables()
             legacy_to_canonical = {
                 'sys_anwendungsdaten': 'msy_anwendungsdaten',
@@ -229,7 +236,7 @@ class MandantDatabaseMaintenance:
             ORDER BY tablename
             """
         )
-        return [str(r['tablename']) for r in rows]
+        return [str(r['tablename']) for r in rows if str(r['tablename']) not in TECHNICAL_TABLES]
 
     async def _get_column_types(self, conn: asyncpg.Connection, table_name: str) -> Dict[str, str]:
         """Liefert Spaltennamen -> Datentyp für eine Tabelle."""

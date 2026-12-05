@@ -21,7 +21,7 @@ from app.core.pdvm_datenbank import PdvmDatabase
 from app.core.mandant_tombstone import without_deleted
 from app.core.config import settings
 from app.core.pdvm_datetime import datetime_to_pdvm, get_form_timestamp
-from app.core import access_service, user_access
+from app.core import access_data, access_service, user_access
 
 _LEGACY_VIEW_TABLE_ALIASES = {
     "sys_benutzer": "asy_benutzer",
@@ -276,6 +276,11 @@ async def load_view_base_rows(
         if user_condition:
             where = f"({where}) AND {user_condition}" if where else user_condition
 
+    # Datenbereich (Phase 4, nur enforce): die Bedingung haengt vom Stichtag und den Berechtigungen ab und steht im Cache-Eintrag
+    data_condition = await access_data.list_condition(gcs, table_name, "r")
+    if data_condition:
+        where = f"({where}) AND {data_condition}" if where else data_condition
+
     db = PdvmDatabase(
         table_name,
         system_pool=gcs._system_pool,
@@ -360,10 +365,15 @@ async def load_view_base_rows(
     need_full_reload = False
     if not isinstance(table_cache, dict):
         need_full_reload = True
+    elif table_cache.get("data_condition", "") != data_condition:
+        need_full_reload = True  # anderer Stichtag oder andere Berechtigungen: Cache fuer diesen Datenbereich neu laden
     else:
         cached_max_rows = int(table_cache.get("max_rows") or 0)
         if requested_max_rows > cached_max_rows:
             # Wenn der Cache vergrößert werden soll, laden wir einmal sauber neu (einfach & konsistent).
+            need_full_reload = True
+        elif data_condition and (now_ts - float(table_cache.get("last_refresh_ts") or 0.0)) >= refresh_min_interval:
+            # Mit Datenbereich koennen Saetze aus dem Bereich gewandert sein; ein Delta sieht das nicht, daher (gedrosselt) voll laden
             need_full_reload = True
 
     if need_full_reload:
@@ -399,6 +409,7 @@ async def load_view_base_rows(
             "max_rows": int(requested_max_rows),
             "last_refresh_ts": float(now_ts),
             "truncated": bool(truncated),
+            "data_condition": data_condition,
         }
         try:
             gcs._pdvm_table_cache[table_key] = table_cache
