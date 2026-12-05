@@ -11,7 +11,7 @@ from app.core.pdvm_datetime import datetime_to_pdvm
 from app.core.central_write_service import create_record_central, delete_record_central, update_record_central
 from app.core.pdvm_central_systemsteuerung import get_gcs_session
 from app.core.security import get_current_user
-from app.core import user_access
+from app.core import access_service, user_access
 from app.core.workflow_draft_access import WorkflowDraftAccess
 from app.core.workflow_draft_service import WorkflowDraftService, DRAFT_TABLE
 
@@ -155,6 +155,7 @@ async def read_all_records(
         return result
 
     _require_session_for_user_table(table_name, gcs)
+    await access_service.require_table(gcs, table_name, "r", action="tables.list")
     db = _open_central_db(table_name, gcs)
     where = "sec_id IS NULL"
     if user_access.is_user_table(table_name):
@@ -220,6 +221,7 @@ async def read_record(
         }
 
     _require_session_for_user_table(table_name, gcs)
+    await access_service.require_table(gcs, table_name, "r", action="tables.read")
     db = _open_central_db(table_name, gcs)
     try:
         uid_obj = uuid.UUID(str(uid))
@@ -283,6 +285,7 @@ async def create_record(
 
     try:
         _require_session_for_user_table(table_name, gcs)
+        await access_service.require_table(gcs, table_name, "w", action="tables.create")
         created = await create_record_central(
             table_name=table_name,
             daten=record.daten,
@@ -335,6 +338,7 @@ async def update_record(
 
     try:
         _require_session_for_user_table(table_name, gcs)
+        await access_service.require_table(gcs, table_name, "w", action="tables.update")
         updated = await update_record_central(
             table_name=table_name,
             uid=uid,
@@ -416,6 +420,7 @@ async def delete_record(
 
     try:
         _require_session_for_user_table(table_name, gcs)
+        await access_service.require_table(gcs, table_name, "w", action="tables.delete")
         success = await delete_record_central(
             table_name=table_name,
             uid=uid,

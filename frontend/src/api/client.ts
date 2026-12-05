@@ -1281,10 +1281,20 @@ export interface AccessMe {
   unrestricted: boolean
   mode: string
   legacy: boolean
+  apps?: string[]
+  start_menu?: string
+}
+
+/** Eintrag des Rechtekatalogs (`sys_rechte`) für Auswahlfelder */
+export interface AccessRight {
+  key: string
+  kind: string | null
+  labels: Record<string, string>
 }
 
 export const accessAPI = {
   me: async (): Promise<AccessMe> => (await api.get('/access/me')).data,
+  rights: async (): Promise<AccessRight[]> => (await api.get('/access/rights')).data.rights,
 }
 
 // Default export for backward compatibility

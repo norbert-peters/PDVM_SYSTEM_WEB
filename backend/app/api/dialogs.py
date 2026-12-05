@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.core.security import get_current_user, has_admin_rights, has_develop_rights
+from app.core import access_service
 from app.core.pdvm_central_systemsteuerung import get_gcs_session
 from app.core.dialog_service import (
     build_dialog_draft_from_template,
@@ -277,6 +278,7 @@ async def get_dialog_definition(dialog_guid: str, dialog_table: Optional[str] = 
             "expert_mode": bool(gcs.get_expert_mode()),
             "info_frame_guid": str(DIALOG_INFO_FRAME_GUID),
             "create_blocked_reason": dialog_create_blocked_reason(resolved_table),
+            "access_level": access_service.effective_table_level(gcs, resolved_table) if resolved_table else "w",
             "last_call": last_call_str,
             "last_call_key": f"{last_call_key}::{_table_key_upper(root_table)}" if last_call_key and root_table else last_call_key,
             "last_call_scope": "dialog_guid+table",

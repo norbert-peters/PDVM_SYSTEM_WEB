@@ -28,7 +28,7 @@ from app.core.control_runtime_service import (
 from app.core.central_write_service import create_record_central, update_record_central
 from app.core.pdvm_central_datenbank import PdvmCentralDatabase
 from app.core.pdvm_central_benutzer import PdvmCentralBenutzer
-from app.core import user_access
+from app.core import access_service, user_access
 from app.core.database import DatabasePool
 from app.core.dialog_frame_helpers import (
     _as_object,
@@ -697,6 +697,7 @@ async def load_dialog_rows_uid_name(
     if not root_table:
         return []
 
+    await access_service.require_table(gcs, root_table, "r", action="dialog.rows")
     db = PdvmDatabase(root_table, system_pool=gcs._system_pool, mandant_pool=gcs._mandant_pool)
 
     where = ""
@@ -727,6 +728,8 @@ async def load_dialog_record(
 ) -> Dict[str, Any]:
     if not root_table:
         raise KeyError("ROOT.TABLE ist leer")
+
+    await access_service.require_table(gcs, root_table, "r", action="dialog.record")
 
     # asy_benutzer: Sonderfall mit zusätzlichen Spalten (email/benutzer/passwort)
     if str(root_table).strip().lower() == "asy_benutzer":
@@ -800,6 +803,8 @@ async def update_dialog_record_json(
     if daten is None or not isinstance(daten, dict):
         raise ValueError("daten muss ein JSON-Objekt (dict) sein")
 
+    await access_service.require_table(gcs, root_table, "w", action="dialog.save")
+
     table_norm = str(root_table).strip().lower()
     daten_to_store = dict(daten)
     if table_norm == "sys_control_dict":
@@ -867,6 +872,8 @@ async def update_dialog_record_central(
 
     if daten is None or not isinstance(daten, dict):
         raise ValueError("daten muss ein JSON-Objekt (dict) sein")
+
+    await access_service.require_table(gcs, root_table, "w", action="dialog.save")
 
     table_norm = str(root_table).strip().lower()
     daten_to_store = dict(daten)
@@ -1047,6 +1054,8 @@ async def build_dialog_draft_from_template(
     if not root_table:
         raise KeyError("ROOT.TABLE ist leer")
 
+    await access_service.require_table(gcs, root_table, "w", action="dialog.draft")
+
     name_norm = str(name or "").strip()
     if not name_norm:
         raise ValueError("name ist leer")
@@ -1134,6 +1143,8 @@ async def create_dialog_record_from_template(
     """
     if not root_table:
         raise KeyError("ROOT.TABLE ist leer")
+
+    await access_service.require_table(gcs, root_table, "w", action="dialog.create")
 
     name_norm = str(name or "").strip()
     if not name_norm:

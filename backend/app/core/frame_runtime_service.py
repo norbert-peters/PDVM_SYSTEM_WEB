@@ -17,6 +17,8 @@ import uuid
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
+from app.core import access_service
+from app.core.access_errors import AccessDeniedError
 from app.core.connection_manager import ConnectionManager
 from app.core.dialog_frame_helpers import _resolve_frame_fields
 from app.core.i18n_policy import DEFAULT_LANGUAGE_FALLBACK as DEFAULT_LANGUAGE, normalize_language
@@ -53,13 +55,23 @@ async def resolve_pool_scope(gcs: Optional[Any]) -> PoolScope:
     return PoolScope(pool, None)
 
 
-def ensure_frame_access(current_user: Dict[str, Any], frame_root: Dict[str, Any]) -> None:
-    """Zentrale Stelle fuer die Zugriffspruefung auf Frames.
+def ensure_frame_access(current_user: Dict[str, Any], frame_root: Dict[str, Any], gcs: Optional[Any] = None) -> None:
+    """Zentrale Stelle fuer die Zugriffspruefung auf Frames (Regel 1.26).
 
-    Heute darf jeder angemeldete Benutzer Frames lesen (die Daten selbst sind ueber ihre Endpunkte geschuetzt).
-    Die Security ausserhalb der Menuepunkte wird hier ergaenzt, nicht in den Aufrufern.
+    Ein Frame darf `ROOT.RIGHT` (Rechteschluessel, optional `ROOT.RIGHT_LEVEL`, Standard `r`) tragen: Dann braucht die Sitzung dieses
+    Recht (Modus `enforce`; `audit` protokolliert). Ohne `RIGHT` darf jeder angemeldete Benutzer den Frame lesen, die Daten sind
+    ueber ihre Endpunkte geschuetzt. Ohne Sitzung (Masken vor der Mandantenwahl) gibt es keine Pruefung.
     """
-    return None
+    right = str((frame_root or {}).get("RIGHT") or "").strip().lower()
+    snap = access_service.peek(gcs) if gcs is not None else None
+    if not right or snap is None or snap.mode == "off":
+        return
+    level = str((frame_root or {}).get("RIGHT_LEVEL") or "r").strip().lower()
+    if snap.allows(right, level):
+        return
+    access_service.record_violation(snap, f"frame:{(frame_root or {}).get('SELF_NAME') or ''}", level, right, "level", "frame.runtime")
+    if snap.mode == "enforce":
+        raise AccessDeniedError(f"Keine Berechtigung: Recht {right} fehlt für diesen Frame")
 
 
 def _as_dict(value: Any) -> Dict[str, Any]:

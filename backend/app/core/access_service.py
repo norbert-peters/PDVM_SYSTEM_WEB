@@ -7,8 +7,10 @@ Beim Mandantenwechsel (und danach hoechstens alle `ACCESS_TTL_SECONDS` oder nach
   Mandantenrollen aus `PERMISSIONS.ROLES` weiter (Legacy-Rueckfall); ist der Katalog leer, bleibt alles wie bisher global.
 - **Rechte**: implizite Rechte der Rollen und Berechtigungen der Profile (`msy_security`), je Recht die hoechste Stufe.
 
-Das Ergebnis liegt als `gcs.access` in der Sitzung. Die Pruefungen danach sind reine Speicherzugriffe. `superadmin` ist
-`unrestricted`. Aenderungen an Rollen, Rechten, Profilen oder `asy_rechte` rufen `invalidate_access()`.
+Das Ergebnis liegt als `gcs.access` in der Sitzung. Die Pruefungen danach sind reine Speicherzugriffe. `superadmin` ist `unrestricted`. Aenderungen an Rollen, Rechten, Profilen oder `asy_rechte` rufen `invalidate_access()`.
+
+Seit Phase 3 gehoert dazu die Tabellenpruefung (Ebene E3): `require_table(gcs, tabelle, stufe)` ist die eine Pruefstelle der Benutzereinstiege
+(Modus `off`/`audit`/`enforce` aus `CONFIG.ACCESS_MODE`; Tabelle ohne Recht gesperrt; Verstoesse im Audit-Protokoll).
 """
 from __future__ import annotations
 
@@ -19,6 +21,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, FrozenSet, Iterable, List, Mapping, Optional, Tuple
 
 from app.core import access_records as ar
+from app.core.access_errors import AccessDeniedError
 from app.core.pdvm_datenbank import PdvmDatabase
 
 logger = logging.getLogger(__name__)
@@ -89,6 +92,8 @@ class AccessSnapshot:
     apps: FrozenSet[str] = frozenset()  # fuer die Sitzung verfuegbare Anwendungen (Schluessel, klein)
     app_menus: Mapping[str, str] = field(default_factory=dict)  # Anwendung -> Menue-GUID (nur verfuegbare)
     start_menu: str = ""  # Menue-GUID des Startmenues (Mandant ueberschreibt den Standard)
+    table_rights: Mapping[str, str] = field(default_factory=dict)  # Tabelle -> Rechteschluessel (Katalog `sys_rechte.TABLES`)
+    catalog_active: bool = False  # Rollen-/Rechtekatalog vorhanden; ohne ihn gibt es keine Tabellenpruefung (alte Rollenlogik)
 
     def has_role(self, role: str) -> bool:
         return role in self.roles
@@ -165,7 +170,10 @@ async def load_catalog(system_pool: Any) -> Catalog:
             root = _as_dict(daten.get("ROOT"))
             key = str(root.get("KEY") or "").strip().lower()
             if key and root.get("ACTIVE") is not False:
-                rights[key] = {"kind": root.get("KIND"), "tables": [str(t) for t in (root.get("TABLES") or [])]}
+                rights[key] = {
+                    "kind": root.get("KIND"), "tables": [str(t) for t in (root.get("TABLES") or [])],
+                    "labels": {lang: str(_as_dict(daten.get(lang)).get("LABEL") or "") for lang in ar.LANGUAGES},
+                }
     except Exception as exc:  # Tabellen noch nicht angelegt (vor dem Seed) oder kein Systempool
         logger.info("Rollen-/Rechtekatalog nicht lesbar, es gilt die bisherige Rollenlogik: %s", exc)
         roles, rights = {}, {}
@@ -270,6 +278,7 @@ def compose(
         rights=dict(rights), grants=tuple(grants), profiles=tuple(profile_uids),
         unrestricted=unrestricted, legacy=is_legacy, mode=mode if mode in ar.ACCESS_MODES else ar.DEFAULT_ACCESS_MODE,
         apps=apps, app_menus=app_menus, start_menu=start_menu,
+        table_rights=catalog.table_rights(), catalog_active=not catalog.empty,
     )
 
 
@@ -357,6 +366,106 @@ def roles_of(gcs: Any) -> set:
         return set(snap.roles)
     data = _as_dict(getattr(getattr(gcs, "benutzer", None), "data", None))
     return set(parse_roles(_as_dict(data.get("PERMISSIONS")).get("ROLES")))
+
+
+# --- Tabellenzugriff (Ebene E3, Konzept 4.2) -----------------------------------------------------------------------------
+
+# Benutzersaetze pruefen `user_access` (Phase 0: eigener Satz, Admin nur Benutzer des Mandanten); eine Tabellenstufe ersetzt das nicht.
+TABLE_CHECK_EXEMPT = frozenset({"asy_benutzer", "sys_benutzer"})
+AUDIT_LIMIT = 300
+_audit: Dict[Tuple[str, str, str, str, str], Dict[str, Any]] = {}
+
+
+def table_decision(snap: AccessSnapshot, table: Any, level: str = "r") -> Tuple[bool, str, str]:
+    """(erlaubt, Recht, Grund) fuer den Zugriff der Sitzung auf eine Tabelle, unabhaengig vom Modus.
+
+    Eine Tabelle ohne Zuordnung im Rechtekatalog ist gesperrt (E3). Ohne Katalog (alte Rollenlogik) und fuer `superadmin`
+    gibt es keine Einschraenkung.
+    """
+    name = str(table or "").strip().lower()
+    if snap.unrestricted or not snap.catalog_active or name in TABLE_CHECK_EXEMPT:
+        return True, "", ""
+    right = snap.table_rights.get(name, "")
+    if not right:
+        return False, "", "unmapped"
+    if snap.allows(right, level):
+        return True, right, ""
+    return False, right, "level"
+
+
+def table_level(snap: AccessSnapshot, table: Any) -> str:
+    """Hoechste Stufe der Sitzung auf der Tabelle: `w`, `r` oder `` (gesperrt)."""
+    for level in ("w", "r"):
+        if table_decision(snap, table, level)[0]:
+            return level
+    return ""
+
+
+def record_violation(snap: AccessSnapshot, table: str, level: str, right: str, reason: str, action: str) -> None:
+    """Verstoss im Protokoll vermerken (je Benutzer, Mandant, Tabelle, Stufe und Aktion einmal, mit Zaehler)."""
+    key = (snap.user, snap.mandant, table, level, action)
+    entry = _audit.get(key)
+    if entry is None:
+        if len(_audit) >= AUDIT_LIMIT:
+            _audit.pop(next(iter(_audit)))
+        entry = _audit[key] = {
+            "user": snap.user, "mandant": snap.mandant, "table": table, "level": level, "right": right, "reason": reason,
+            "action": action, "count": 0, "mode": snap.mode,
+        }
+        logger.warning("ACCESS_AUDIT mode=%s user=%s mandant=%s table=%s level=%s right=%s reason=%s action=%s",
+                       snap.mode, snap.user, snap.mandant, table, level, right or "-", reason, action or "-")
+    entry["count"] += 1
+    entry["mode"] = snap.mode
+    entry["last_at"] = time.time()
+
+
+def audit_entries() -> List[Dict[str, Any]]:
+    """Protokollierte Verstoesse (audit und enforce), neueste zuerst."""
+    return sorted((dict(e) for e in _audit.values()), key=lambda e: e.get("last_at", 0), reverse=True)
+
+
+def clear_audit() -> None:
+    _audit.clear()
+
+
+async def require_table(gcs: Any, table: Any, level: str = "r", *, action: str = "") -> None:
+    """Prueft den Zugriff der Sitzung auf eine Tabelle (die eine Stelle fuer E3, alle Benutzereinstiege rufen sie).
+
+    `ACCESS_MODE` des Mandanten: `off` prueft nichts, `audit` protokolliert Verstoesse ohne zu blockieren, `enforce` verweigert
+    (`AccessDeniedError`, 403). Ohne Sitzung (Seeds, Migration, interne Dienste) gibt es keine Pruefung.
+    """
+    if gcs is None:
+        return
+    snap = await get_access(gcs)
+    if snap.mode == "off":
+        return
+    allowed, right, reason = table_decision(snap, table, level)
+    if allowed:
+        return
+    name = str(table or "").strip().lower()
+    record_violation(snap, name, level, right, reason, action)
+    if snap.mode != "enforce":
+        return
+    if reason == "unmapped":
+        raise AccessDeniedError(f"Keine Berechtigung: Tabelle {name} ist keinem Recht zugeordnet (gesperrt)")
+    raise AccessDeniedError(f"Keine Berechtigung: Recht {right} ({'Zugriff' if level == 'w' else 'lesen'}) für Tabelle {name} fehlt")
+
+
+def effective_table_level(gcs: Any, table: Any) -> str:
+    """Stufe fuer die Oberflaeche (`meta.access_level`): ausserhalb von `enforce` immer `w` (Verhalten wie bisher)."""
+    snap = peek(gcs)
+    if snap is None or snap.mode != "enforce":
+        return "w"
+    return table_level(snap, table)
+
+
+async def list_rights(gcs: Any) -> List[Dict[str, Any]]:
+    """Rechtekatalog fuer Auswahlfelder (Menue-Editor, Profile): Schluessel, Art, Bezeichnungen."""
+    catalog = await load_catalog(getattr(gcs, "_system_pool", None))
+    return [
+        {"key": key, "kind": meta.get("kind"), "labels": dict(meta.get("labels") or {})}
+        for key, meta in sorted(catalog.rights.items())
+    ]
 
 
 async def ensure_mandant_profiles(*, system_pool: Any, mandant_pool: Any, mandant_uid: Any) -> int:

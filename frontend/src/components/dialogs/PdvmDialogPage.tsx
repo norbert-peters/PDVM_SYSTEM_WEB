@@ -2375,8 +2375,10 @@ export default function PdvmDialogPage() {
   }, [effectivePicDefs, resolvedControlByGroupField, controlTemplatePayload])
 
   const uiPicDefs = useMemo(() => {
-    return effectivePicDefsResolved
-  }, [effectivePicDefsResolved])
+    // Stufe "r" auf der Tabelle (Berechtigungen, Regel 1.26): alle Felder schreibgeschützt
+    if (String(defQuery.data?.meta?.access_level || 'w') !== 'r') return effectivePicDefsResolved
+    return effectivePicDefsResolved.map((d) => ({ ...d, read_only: true }))
+  }, [effectivePicDefsResolved, defQuery.data?.meta?.access_level])
 
   const buildControlDebugForField = (
     def: PicDef,
@@ -3103,6 +3105,9 @@ export default function PdvmDialogPage() {
   }, [activeTab, viewTabIndex, currentDaten, currentName, selectedUid])
 
   const tabs = moduleTabs.length ? moduleTabs.length : Math.max(2, Number(defQuery.data?.meta?.tabs || 2))
+
+  // Berechtigungen (Regel 1.26): bei Stufe "r" auf der Tabelle ist der Dialog schreibgeschützt; maßgeblich bleibt die Serverprüfung (403)
+  const accessReadOnly = String(defQuery.data?.meta?.access_level || 'w') === 'r'
 
   const tabLabel = useMemo(() => {
     const daten = defQuery.data?.daten || {}
@@ -5284,7 +5289,7 @@ export default function PdvmDialogPage() {
                 onClick={() => {
                   savePic()
                 }}
-                disabled={!picDirty || (!selectedUid && !isDraftMode) || activeTab !== editTabIndex || createMutation.isPending || updateMutation.isPending || commitDraftMutation.isPending}
+                disabled={accessReadOnly || !picDirty || (!selectedUid && !isDraftMode) || activeTab !== editTabIndex || createMutation.isPending || updateMutation.isPending || commitDraftMutation.isPending}
                 className="pdvm-dialog__toolBtn"
                 title="Änderungen speichern"
                 aria-label="Speichern"
@@ -5293,7 +5298,7 @@ export default function PdvmDialogPage() {
               </button>
             ) : null}
 
-            {activeTab === viewTabIndex && !defQuery.data?.meta?.create_blocked_reason ? (
+            {activeTab === viewTabIndex && !defQuery.data?.meta?.create_blocked_reason && !accessReadOnly ? (
               <button
                 type="button"
                 onClick={createNewRecord}
@@ -6073,7 +6078,7 @@ export default function PdvmDialogPage() {
                             <button
                               type="button"
                               onClick={saveJson}
-                              disabled={updateMutation.isPending || createMutation.isPending || commitDraftMutation.isPending || !!jsonError}
+                              disabled={accessReadOnly || updateMutation.isPending || createMutation.isPending || commitDraftMutation.isPending || !!jsonError}
                               className="pdvm-dialog__toolBtn pdvm-dialog__toolBtn--primary"
                               title="Speichern"
                               aria-label="Speichern"
@@ -6114,6 +6119,7 @@ export default function PdvmDialogPage() {
                             ref={jsonEditorRef as any}
                             initialMode={jsonMode}
                             initialJson={currentDaten}
+                            readOnly={accessReadOnly}
                             onDirty={() => {
                               setJsonDirty(true)
                               updateMutation.reset()

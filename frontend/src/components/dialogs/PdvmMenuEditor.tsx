@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { menuEditorAPI, systemdatenAPI, type MenuCommandDefinition, type MenuRecordResponse } from '../../api/client'
+import { accessAPI, menuEditorAPI, systemdatenAPI, type MenuCommandDefinition, type MenuRecordResponse } from '../../api/client'
 import { PdvmDialogModal } from '../common/PdvmDialogModal'
 import { PdvmInputControl } from '../common/PdvmInputControl'
 import { PdvmInputModal } from '../common/PdvmInputModal'
@@ -17,6 +17,8 @@ type MenuItem = {
   icon?: string
   icon_color?: string
   tooltip?: string | null
+  right?: string
+  level?: string
   enabled?: boolean
   visible?: boolean
   sort_order?: number
@@ -458,6 +460,20 @@ export function PdvmMenuEditor(props: {
   }, [picDefs])
 
   const commandHandlerDef = useMemo(() => findPicDef(picDefs, 'command.handler'), [picDefs])
+
+  // Rechtekatalog für das Feld "right" am Menüeintrag (Berechtigungen, Ebene E2)
+  const rightsQuery = useQuery({ queryKey: ['access', 'rights'], queryFn: () => accessAPI.rights(), staleTime: 60_000 })
+  const rightOptions = useMemo(
+    () => [
+      { value: '', label: '(für alle sichtbar)' },
+      ...(rightsQuery.data || []).map((r) => ({ value: r.key, label: r.labels?.['DE-DE'] ? `${r.key} – ${r.labels['DE-DE']}` : r.key })),
+    ],
+    [rightsQuery.data]
+  )
+  const levelOptions = [
+    { value: 'r', label: 'r – lesen' },
+    { value: 'w', label: 'w – Zugriff' },
+  ]
 
   const patchItem = (uid: string, patch: Partial<MenuItem>) => {
     if (!uid || !groupItems[uid]) return
@@ -1024,6 +1040,41 @@ export function PdvmMenuEditor(props: {
                           />
                         ) : null}
                       </div>
+                    )
+                  }
+
+                  if (feldLower === 'right') {
+                    return (
+                      <PdvmInputControl
+                        key={def.key || feld}
+                        label={label}
+                        tooltip={tooltip}
+                        type="dropdown"
+                        value={String((selectedItem as any)?.right ?? '')}
+                        options={rightOptions}
+                        readOnly={readOnly}
+                        onChange={(v) => {
+                          const s = String(v ?? '').trim()
+                          patchItem(selectedItemUid, { right: s || undefined, ...(s ? {} : { level: undefined }) })
+                        }}
+                      />
+                    )
+                  }
+
+                  if (feldLower === 'level') {
+                    // Die Stufe gilt nur zusammen mit einem Recht; "r" ist der Standard und wird nicht gespeichert
+                    if (!(selectedItem as any)?.right) return null
+                    return (
+                      <PdvmInputControl
+                        key={def.key || feld}
+                        label={label}
+                        tooltip={tooltip}
+                        type="dropdown"
+                        value={String((selectedItem as any)?.level || 'r')}
+                        options={levelOptions}
+                        readOnly={readOnly}
+                        onChange={(v) => patchItem(selectedItemUid, { level: String(v ?? '') === 'w' ? 'w' : undefined })}
+                      />
                     )
                   }
 

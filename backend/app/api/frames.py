@@ -31,5 +31,5 @@ async def get_frame_runtime(
     except frames.FrameNotFoundError:
         raise HTTPException(status_code=404, detail=f"Frame nicht gefunden: {frame_guid}")
 
-    frames.ensure_frame_access(current_user, payload["root"])
+    frames.ensure_frame_access(current_user, payload["root"], get_gcs_session(token) if token else None)
     return payload

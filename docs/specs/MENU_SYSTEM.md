@@ -2,7 +2,7 @@
 
 Das Menü-System des PDVM folgt dem Desktop-Vorbild und wird vollständig datengetrieben aus der Tabelle `sys_menudaten` generiert.
 
-> **Berechtigungen (seit Phase 2):** Welche Anwendungen und welches Startmenü ein Benutzer erhält, bestimmt nicht mehr `MEINEAPPS`, sondern der Anwendungskatalog `sys_anwendungen` in Verbindung mit `asy_mandanten.CONFIG.APPS`/`START_MENU` und dem Recht `app.<key>` (siehe `PDVM_BERECHTIGUNGEN_KONZEPT_V1.md`, Regel 1.26). `open_app_menu`-Einträge nicht verfügbarer Anwendungen und dadurch leere Zweige werden ausgeblendet.
+> **Berechtigungen (seit Phase 2):** Welche Anwendungen und welches Startmenü ein Benutzer erhält, bestimmt nicht mehr `MEINEAPPS`, sondern der Anwendungskatalog `sys_anwendungen` in Verbindung mit `asy_mandanten.CONFIG.APPS`/`START_MENU` und dem Recht `app.<key>` (siehe `PDVM_BERECHTIGUNGEN_KONZEPT_V1.md`, Regel 1.26). `open_app_menu`-Einträge nicht verfügbarer Anwendungen und dadurch leere Zweige werden ausgeblendet. Seit Phase 3 tragen Einträge optional `right` (Rechteschlüssel aus `sys_rechte`) und `level` (`r` Standard, `w`); im Modus `enforce` blendet der Server Einträge ohne dieses Recht samt leerer Zweige aus (zusätzlich zu `roles`, beides muss erfüllt sein), `audit` protokolliert nur. Gepflegt im Menü-Editor, vorbelegt durch `assign_menu_rights_v1.py`.
 
 ## 1. Datenstruktur
 

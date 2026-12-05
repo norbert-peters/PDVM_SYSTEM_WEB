@@ -15,6 +15,16 @@ def _bulk_control_loader_delegates_to_single_loader(monkeypatch):
     monkeypatch.setattr(dialog_service.PdvmDatabase, "load_control_definitions", staticmethod(_bulk))
 
 
+@pytest.fixture(autouse=True)
+def _table_access_not_under_test(monkeypatch):
+    """Die Tabellenpruefung (Berechtigungen Phase 3) ist nicht Gegenstand dieser Tests; die Fake-Sitzungen haben keinen Zugriffs-Snapshot."""
+
+    async def _allow(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(dialog_service.access_service, "require_table", _allow)
+
+
 class _FakeGcs:
     _system_pool = None
     _mandant_pool = None

@@ -18,6 +18,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable, Dict, FrozenSet, Iterable, List, Optional
 
+from app.core import access_service
 from app.core import text_template_service as texts
 from app.core import mandant_delete_service
 from app.core.mandant_setup_service import MANDANT_TABLE, grant_mandant_access, mandant_setup_state, setup_mandant_database
@@ -83,6 +84,8 @@ class Action:
     needs_record: bool = True
     # Rollen, die zusaetzlich zu einer der `roles_by_table` ALLE vorhanden sein muessen (z. B. superadmin UND delmand)
     also_require: FrozenSet[str] = frozenset()
+    # Recht (Schluessel, Stufe `w`), das alternativ zur Rolle genuegt (Berechtigungskonzept, Phase 3): z. B. `admin.benutzer` ueber ein Profil
+    right: str = ""
 
     @property
     def tables(self) -> FrozenSet[str]:
@@ -118,13 +121,19 @@ def _parse_uid(value: Any) -> str:
         raise ActionError("Ungültige UID")
 
 
+def _session_allows(gcs: Any, right: str) -> bool:
+    snap = access_service.peek(gcs)
+    return snap is not None and snap.allows(right, "w")
+
+
 def _allowed(action: Action, table: str, gcs: Any) -> tuple[bool, Optional[str]]:
     roles = action.roles_by_table.get(table)
     if roles is None:
         roles = action.roles_by_table.get("*")
     if roles is None:
         return False, "Aktion gilt nicht für diese Tabelle"
-    if not (session_roles(gcs) & roles):
+    via_right = bool(action.right) and _session_allows(gcs, action.right)
+    if not (session_roles(gcs) & roles) and not via_right:
         return False, "Keine Berechtigung"
     missing = action.also_require - session_roles(gcs)
     if missing:
@@ -294,10 +303,10 @@ def _register(*actions: Action) -> Dict[str, Action]:
 _USER_ROLES = {USER_TABLE: USER_ADMIN_ROLES}
 
 REGISTRY: Dict[str, Action] = _register(
-    Action("user.password_reset", _USER_ROLES, _user_password_reset, precheck=_require_user_of_session_mandant),
+    Action("user.password_reset", _USER_ROLES, _user_password_reset, precheck=_require_user_of_session_mandant, right="admin.benutzer"),
     Action("user.lock", _USER_ROLES, _user_lock, params={"reason": ParamSpec("text", max_length=500)},
-           precheck=_require_user_of_session_mandant),
-    Action("user.unlock", _USER_ROLES, _user_unlock, precheck=_require_user_of_session_mandant),
+           precheck=_require_user_of_session_mandant, right="admin.benutzer"),
+    Action("user.unlock", _USER_ROLES, _user_unlock, precheck=_require_user_of_session_mandant, right="admin.benutzer"),
     Action("texttemplate.copy", {t: frozenset(r) for t, r in texts.EDIT_ROLES.items()}, _texttemplate_copy),
     Action("texttemplate.adopt_source", {texts.MANDANT_TABLE: frozenset(texts.EDIT_ROLES[texts.MANDANT_TABLE])},
            _texttemplate_adopt, state=_texttemplate_source_state),

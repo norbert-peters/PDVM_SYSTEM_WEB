@@ -8,6 +8,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.core import access_service
 from app.core import central_write_service as central
 from app.core import user_access as ua
 from app.core import view_service
@@ -24,9 +25,12 @@ TARGET = str(uuid.uuid4())
 
 def gcs(*roles, user=ME, mandant=MANDANT):
     data = {"PERMISSIONS": {"ROLES": list(roles)}}
+    # Zugriffsmodus `off`: diese Tests pruefen den Benutzerzugriff (Phase 0), nicht die Tabellenrechte (Phase 3)
+    snapshot = access_service.compose(user=user, mandant=mandant, legacy_roles=roles, rights_row=None, profiles=[],
+                                      catalog=access_service.Catalog(), mode="off")
     return types.SimpleNamespace(
         benutzer=types.SimpleNamespace(data=data), user_guid=user, mandant_guid=mandant,
-        _system_pool=None, _mandant_pool=None, stichtag=2026337.0, _pdvm_table_cache={},
+        _system_pool=None, _mandant_pool=None, stichtag=2026337.0, _pdvm_table_cache={}, access=snapshot,
     )
 
 

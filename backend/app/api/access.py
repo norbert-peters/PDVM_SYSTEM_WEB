@@ -2,6 +2,8 @@
 Zugriff und Mitglieder API (Berechtigungskonzept Phase 1)
 
 - GET  /api/access/me                 wirksame Rollen, Rechte und Modus der Sitzung (Frontend)
+- GET  /api/access/rights             Rechtekatalog (Auswahl im Menue-Editor)
+- GET  /api/access/audit              Verstoesse im Modus audit/enforce (nur superadmin)
 - GET  /api/access/members            Mitglieder des angemeldeten Mandanten (Recht admin.benutzer)
 - POST /api/access/members/add        bestehenden Benutzer per E-Mail zum Mandanten hinzufuegen
 - PUT  /api/access/members/{uid}      Mandantenrollen und Profile eines Mitglieds setzen
@@ -15,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from app.api.gcs import get_gcs_instance
 from app.core import access_service, mandant_member_service
+from app.core.access_errors import AccessDeniedError
 
 router = APIRouter()
 
@@ -43,6 +46,21 @@ async def get_my_access(gcs=Depends(get_gcs_instance)):
         "apps": sorted(snapshot.apps),
         "start_menu": snapshot.start_menu,
     }
+
+
+@router.get("/rights")
+async def get_rights_catalog(gcs=Depends(get_gcs_instance)):
+    """Rechtekatalog (Schlüssel, Art, Bezeichnungen) für Auswahlfelder, z. B. `right` am Menüeintrag."""
+    return {"rights": await access_service.list_rights(gcs)}
+
+
+@router.get("/audit")
+async def get_audit(gcs=Depends(get_gcs_instance)):
+    """Protokollierte Verstöße gegen die Tabellen- und Menürechte (Modus `audit`/`enforce`), nur `superadmin`."""
+    snapshot = await access_service.get_access(gcs)
+    if not snapshot.unrestricted:
+        raise AccessDeniedError("Das Audit-Protokoll darf nur ein superadmin lesen")
+    return {"mode": snapshot.mode, "entries": access_service.audit_entries()}
 
 
 @router.get("/members")

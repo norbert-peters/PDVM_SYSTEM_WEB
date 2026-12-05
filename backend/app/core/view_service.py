@@ -21,8 +21,7 @@ from app.core.pdvm_datenbank import PdvmDatabase
 from app.core.mandant_tombstone import without_deleted
 from app.core.config import settings
 from app.core.pdvm_datetime import datetime_to_pdvm, get_form_timestamp
-from app.core import user_access
-
+from app.core import access_service, user_access
 
 _LEGACY_VIEW_TABLE_ALIASES = {
     "sys_benutzer": "asy_benutzer",
@@ -262,6 +261,8 @@ async def load_view_base_rows(
 ) -> List[Dict[str, Any]]:
     def _user_has_role(role_name: str) -> bool:
         return str(role_name).strip().lower() in user_access.session_roles(gcs)
+
+    await access_service.require_table(gcs, table_name, "r", action="view.base")
 
     where = ""
     if not include_historisch:

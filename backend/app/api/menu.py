@@ -82,6 +82,30 @@ def filter_menu_group_by_roles(items: Dict[str, Any], user_roles: set) -> Dict[s
     return _prune(items, hidden)
 
 
+def filter_menu_group_by_rights(items: Dict[str, Any], snapshot: access_service.AccessSnapshot) -> Dict[str, Any]:
+    """Ebene E2: blendet Einträge aus, deren `right` (Stufe `level`, Standard `r`) die Sitzung nicht hat.
+
+    Nur im Modus `enforce`; `audit` protokolliert die betroffenen Einträge, ohne etwas auszublenden. `superadmin` sieht alles.
+    Zweige, die dadurch leer werden, entfallen mit.
+    """
+    if not isinstance(items, dict) or snapshot.unrestricted or snapshot.mode == "off":
+        return items
+
+    hidden = set()
+    for uid, item in items.items():
+        if not isinstance(item, dict):
+            continue
+        right = str(item.get("right") or "").strip().lower()
+        level = str(item.get("level") or "r").strip().lower()
+        if right and not snapshot.allows(right, level if level in ("r", "w") else "r"):
+            hidden.add(str(uid))
+            if snapshot.mode == "audit":
+                access_service.record_violation(snapshot, f"menu:{item.get('label') or uid}", level, right, "level", "menu.item")
+    if not hidden or snapshot.mode != "enforce":
+        return items
+    return _prune(items, hidden)
+
+
 def _opened_app(item: Dict[str, Any]) -> Optional[str]:
     """Anwendungsschluessel (klein), wenn der Eintrag eine Anwendung oeffnet (`open_app_menu`), sonst None."""
     command = item.get("command")
@@ -395,10 +419,10 @@ async def get_start_menu(
         grund = await expand_templates(grund, "GRUND", gcs._system_pool) if grund else {}
         vertikal = await expand_templates(vertikal, "VERTIKAL", gcs._system_pool) if vertikal else {}
 
-        # Rollen am Menüeintrag (`roles`) und nicht verfügbare Anwendungen: Ausblenden serverseitig, vor der Normalisierung
+        # Rollen am Menüeintrag (`roles`), nicht verfügbare Anwendungen, Rechte (`right`/`level`): Ausblenden serverseitig, vor der Normalisierung
         user_roles = session_roles(gcs)
-        grund = filter_menu_group_by_apps(filter_menu_group_by_roles(grund, user_roles), access.apps)
-        vertikal = filter_menu_group_by_apps(filter_menu_group_by_roles(vertikal, user_roles), access.apps)
+        grund = filter_menu_group_by_rights(filter_menu_group_by_apps(filter_menu_group_by_roles(grund, user_roles), access.apps), access)
+        vertikal = filter_menu_group_by_rights(filter_menu_group_by_apps(filter_menu_group_by_roles(vertikal, user_roles), access.apps), access)
 
         # Enforce invariants after expansion (parents become SUBMENU, commands stripped)
         grund = _normalize_menu_group(grund)
@@ -477,10 +501,10 @@ async def get_app_menu(
         grund = await expand_templates(grund, "GRUND", gcs._system_pool) if grund else {}
         vertikal = await expand_templates(vertikal, "VERTIKAL", gcs._system_pool) if vertikal else {}
 
-        # Rollen am Menüeintrag (`roles`) und nicht verfügbare Anwendungen: Ausblenden serverseitig, vor der Normalisierung
+        # Rollen am Menüeintrag (`roles`), nicht verfügbare Anwendungen, Rechte (`right`/`level`): Ausblenden serverseitig, vor der Normalisierung
         user_roles = session_roles(gcs)
-        grund = filter_menu_group_by_apps(filter_menu_group_by_roles(grund, user_roles), access.apps)
-        vertikal = filter_menu_group_by_apps(filter_menu_group_by_roles(vertikal, user_roles), access.apps)
+        grund = filter_menu_group_by_rights(filter_menu_group_by_apps(filter_menu_group_by_roles(grund, user_roles), access.apps), access)
+        vertikal = filter_menu_group_by_rights(filter_menu_group_by_apps(filter_menu_group_by_roles(vertikal, user_roles), access.apps), access)
 
         # Enforce invariants after expansion (parents become SUBMENU, commands stripped)
         grund = _normalize_menu_group(grund)

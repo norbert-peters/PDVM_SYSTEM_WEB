@@ -6,8 +6,8 @@ Spezifikation: docs/specs/PDVM_BERECHTIGUNGEN_KONZEPT_V1.md, Abschnitte 3 und 8.
 - pdvm_system: `sys_rollen`, `sys_rechte`, `sys_dimensionen`, `sys_zugriffsprofile` (Tabellen und Saetze)
 - auth: Tabelle `asy_rechte` (Saetze entstehen mit `migrate_access_v1.py`)
 
-Die Zuordnung Tabelle -> Recht (`RIGHTS`) ist der Vorschlag der Pruefung P1-A und wird in Phase 3 durchgesetzt; bis dahin
-steht sie nur im Katalog. Idempotent; Dry-Run Standard, `--refresh` aktualisiert Inhalte bereits angelegter Seed-Saetze.
+Die Zuordnung Tabelle -> Recht (`RIGHTS`) ist der Vorschlag der Pruefung P1-A; durchgesetzt wird sie ab Phase 3 je Mandant ueber
+`CONFIG.ACCESS_MODE` (`audit` protokolliert, `enforce` sperrt). Idempotent; Dry-Run Standard, `--refresh` aktualisiert Inhalte bereits angelegter Seed-Saetze.
 Aufruf aus backend/:
   ..\\.venv\\Scripts\\python.exe tools\\seed_access_v1.py
   ..\\.venv\\Scripts\\python.exe tools\\seed_access_v1.py --apply --confirm-backup
@@ -50,6 +50,9 @@ SYSTEM_TABLES = [
     "sys_beschreibungen", "sys_dropdowndaten", "sys_menudaten", "sys_dialogdaten", "sys_viewdaten", "sys_framedaten", "sys_layout",
     "sys_systemdaten", "sys_control_dict", "sys_feld_aenderungshistorie", "sys_rechte", "sys_rollen", "sys_dimensionen",
     "sys_zugriffsprofile", "sys_anwendungen", "asy_systemdaten", "asy_feld_aenderungshistorie",
+    # Phase 3 (Pruefung der Dialog-/View-Tabellen): Entwicklungs-, Release- und Importtabellen des Systems
+    "sys_ext_table", "sys_tooltipdaten", "sys_change_log", "sys_release_log", "sys_release_state",
+    "dev_release", "dev_release_item", "dev_workflow_draft", "dev_workflow_draft_item",
 ]
 
 RIGHTS = [
@@ -68,7 +71,7 @@ RIGHTS = [
     ("icons.pflege", "funktion", ["sys_icons"], DE_EN("Icons pflegen", "Maintain icons")),
     ("mandant.verwalten", "funktion",
      ["asy_mandanten", "asy_credentials", "msy_systemdaten", "msy_anwendungsdaten", "msy_ext_table", "msy_error_log",
-      "msy_error_acknowledgments", "msy_feld_aenderungshistorie"], DE_EN("Mandanten verwalten", "Manage tenants")),
+      "msy_error_acknowledgments", "msy_feld_aenderungshistorie", "msy_systemsteuerung"], DE_EN("Mandanten verwalten", "Manage tenants")),
     ("mandant.loeschen", "funktion", [], DE_EN("Mandanten löschen", "Delete tenants")),
     ("personal.stamm", "daten", ["tst_persondaten"], DE_EN("Personalstammdaten", "Personnel master data")),
     ("personal.stamm.versetzen", "funktion", [], DE_EN("Personen versetzen (Abteilung ändern)", "Transfer persons (change department)")),

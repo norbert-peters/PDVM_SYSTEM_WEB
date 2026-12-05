@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from app.core import access_service, user_access
 from app.core.security import get_current_user
 from app.core.pdvm_central_systemsteuerung import get_gcs_session
 from app.core.pdvm_datenbank import PdvmDatabase
@@ -72,6 +73,15 @@ async def get_lookup(
         # Simple case-insensitive name filter.
         where = "name ILIKE $1"
         params = (f"%{str(q).strip()}%",)
+
+    await access_service.require_table(gcs, t, "r", action="lookup")
+    if user_access.is_user_table(t):
+        # Benutzersaetze wie in der Liste: nur admin, begrenzt auf den angemeldeten Mandanten (Regel 1.26)
+        if not user_access.is_admin(gcs):
+            return {"table": t, "rows": [], "meta": {"limit": limit, "offset": offset, "q": q}}
+        user_condition = user_access.user_list_condition(gcs)
+        if user_condition:
+            where = f"({where}) AND {user_condition}" if where else user_condition
 
     db = PdvmDatabase(t, system_pool=gcs._system_pool, mandant_pool=gcs._mandant_pool)
     raw = await db.get_all(where=where, params=params, order_by="name ASC", limit=limit, offset=offset)
