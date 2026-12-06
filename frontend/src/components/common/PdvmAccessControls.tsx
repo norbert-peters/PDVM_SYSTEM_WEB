@@ -47,7 +47,15 @@ function withUnknown(options: AccessCatalogOption[], selected: string[]): Access
   return [...options, ...selected.filter((s) => !known.has(s)).map((s) => ({ value: s, label: s }))]
 }
 
-export function PdvmAccessPicker(props: { id?: string; value: any; source: string; disabled?: boolean; onChange: (value: string[]) => void }) {
+export function PdvmAccessPicker(props: {
+  id?: string
+  value: any
+  source: string
+  /** Einzelauswahl (Feldwert ist ein Schluessel statt einer Liste) */
+  single?: boolean
+  disabled?: boolean
+  onChange: (value: string[]) => void
+}) {
   const catalog = useCatalog(props.source)
   const selected = useMemo(() => asStringList(props.value), [props.value])
   const options = withUnknown(catalog.data ?? [], selected)
@@ -56,6 +64,26 @@ export function PdvmAccessPicker(props: { id?: string; value: any; source: strin
     props.onChange(selected.includes(key) ? selected.filter((s) => s !== key) : [...selected, key])
   }
 
+  if (props.single) {
+    return (
+      <div id={props.id} className="pdvm-access">
+        <select
+          className="pdvm-access__select pdvm-access__select--wide"
+          value={selected[0] ?? ''}
+          disabled={props.disabled}
+          onChange={(e) => props.onChange(e.target.value ? [e.target.value] : [])}
+        >
+          <option value="">—</option>
+          {options.map((option) => (
+            <option key={option.value} value={option.value} disabled={option.disabled && selected[0] !== option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <CatalogState query={catalog} empty={!catalog.isLoading && options.length === 0} />
+      </div>
+    )
+  }
   return (
     <div id={props.id} className="pdvm-access">
       <CatalogState query={catalog} empty={!catalog.isLoading && options.length === 0} />

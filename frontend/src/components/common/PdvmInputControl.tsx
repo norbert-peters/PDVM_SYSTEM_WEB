@@ -1432,8 +1432,11 @@ export function PdvmInputControl(props: {
             id={props.id}
             value={props.value}
             source={String(asObject(readCfgValue(props.resolvedConfigs, ['access_picker'])).source || '')}
+            single={asObject(readCfgValue(props.resolvedConfigs, ['access_picker'])).single === true}
             disabled={disabled}
-            onChange={props.onChange}
+            onChange={(list) =>
+              props.onChange(asObject(readCfgValue(props.resolvedConfigs, ['access_picker'])).single === true ? (list[0] ?? '') : list)
+            }
           />
         ) : null}
 

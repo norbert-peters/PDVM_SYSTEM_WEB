@@ -74,6 +74,22 @@ def test_catalog_options_need_a_role_that_manages_users_profiles_or_tenants():
         options(snapshot("admin"), "unbekannt")
 
 
+def test_catalog_offers_system_roles_and_only_the_visible_mandants(monkeypatch):
+    system = {o["value"] for o in options(snapshot(system=["superadmin"]), "roles_system")}
+    assert {"superadmin", "develop"} <= system and not system & {"admin", "user"}  # nur Systemrollen
+
+    class FakeDb:
+        def __init__(self, table, **kw):
+            pass
+
+        async def get_all(self, **kw):
+            return [{"uid": uuid.UUID(MANDANT), "name": "Eigener"}, {"uid": uuid.UUID(OTHER), "name": "Fremder"}]
+
+    monkeypatch.setattr(catalog_mod, "PdvmDatabase", FakeDb)
+    assert [o["label"] for o in options(snapshot(system=["superadmin"]), "mandants")] == ["Eigener", "Fremder"]
+    assert options(snapshot("admin"), "mandants") == [{"value": MANDANT, "label": "Eigener"}]  # Admin kennt nur den eigenen Mandanten
+
+
 def test_profiles_come_from_the_tenant_table(monkeypatch):
     seen = {}
 

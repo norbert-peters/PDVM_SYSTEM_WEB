@@ -7,7 +7,6 @@ export interface User {
   name?: string;
   vorname?: string;
   nachname?: string;
-  modeName?: string;
   benutzer?: string;
   email?: string;
   roles?: string[];
@@ -75,11 +74,9 @@ function userWithRoles(user: User, roleList: string[]): User {
 
 function parseUserFromStoredUserData(userData: any): User {
   const userNode = userData?.USER ?? {};
-  const settingsNode = userData?.SETTINGS ?? {};
 
   const vorname: string | undefined = userNode?.VORNAME ?? userData?.vorname;
-  const nachname: string | undefined = userNode?.NAME ?? userData?.nachname;
-  const modeName: string | undefined = settingsNode?.MODE_NAME ?? userData?.modeName;
+  const nachname: string | undefined = userNode?.NACHNAME ?? userNode?.NAME ?? userData?.nachname;
   const roles = Array.from(parseSecurityRoles(userData));
   const roleSet = new Set(roles);
   const isAdmin = roleSet.has('admin') || roleSet.has('superadmin');
@@ -93,7 +90,6 @@ function parseUserFromStoredUserData(userData: any): User {
     name: userData.name,
     vorname,
     nachname,
-    modeName,
     benutzer: userData.benutzer,
     email: userData.email,
     roles,

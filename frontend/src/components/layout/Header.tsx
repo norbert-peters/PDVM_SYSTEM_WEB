@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
 import { PdvmIcon } from '../common/PdvmIcon';
+import { uiText } from '../../i18n/uiTexts';
 
 export const Header: React.FC = () => {
   const { currentUser, currentMandant } = useAuth();
@@ -18,7 +19,12 @@ export const Header: React.FC = () => {
     return full || currentUser?.name || currentUser?.benutzer || currentUser?.username || 'User';
   };
 
-  const getUserModeName = () => currentUser?.modeName || '—';
+  const getUserModeName = () => {
+    const roles = currentUser?.roles ?? [];
+    if (roles.includes('superadmin')) return uiText('user.role.superadmin');
+    if (roles.includes('admin')) return uiText('user.role.admin');
+    return currentUser ? uiText('user.role.user') : '—';
+  };
 
   const getMandantAddressLine = () => {
     const town = currentMandant?.town?.trim();
