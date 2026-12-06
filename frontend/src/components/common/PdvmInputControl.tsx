@@ -1254,6 +1254,7 @@ export function PdvmInputControl(props: {
               className="pdvm-pic__helpBtn"
               title="Hilfe"
               aria-label="Hilfe"
+              tabIndex={-1}
               onClick={() => setHelpOpen(true)}
               disabled={false}
             >
@@ -1265,6 +1266,7 @@ export function PdvmInputControl(props: {
                 className="pdvm-pic__helpBtn"
                 title="Control anzeigen"
                 aria-label="Control anzeigen"
+                tabIndex={-1}
                 onClick={() => setControlOpen(true)}
                 disabled={false}
                 style={{ marginLeft: 6 }}
@@ -1549,6 +1551,7 @@ export function PdvmInputControl(props: {
                 onClick={() => setTextModalOpen(true)}
                 title={disabled ? 'Text im großen Fenster lesen' : 'Text im großen Fenster bearbeiten'}
                 aria-label="Großes Textfenster öffnen"
+                tabIndex={-1}
               >
                 ⤢
               </button>
