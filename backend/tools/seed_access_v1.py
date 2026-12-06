@@ -41,17 +41,19 @@ ROLES = [
     ("overlay", "system", DE_EN("Design des Mandanten", "Tenant design"), ["superadmin"], {"design.mandant": "w"}),
     ("vorlagen", "system", DE_EN("Systemvorlagen", "System templates"), ["superadmin"], {"vorlagen.system": "w", "vorlagen.mandant": "w"}),
     ("delmand", "system", DE_EN("Mandanten löschen", "Delete tenants"), ["superadmin"], {"mandant.loeschen": "w"}),
+    ("sys_hilfe", "system", DE_EN("Hilfe des Systems", "System help"), ["superadmin"], {"hilfe.system": "w"}),
+    ("man_hilfe", "mandant", DE_EN("Hilfe des Mandanten", "Tenant help"), ["admin", "superadmin"], {"hilfe.mandant": "w"}),
     ("admin", "mandant", DE_EN("Administrator", "Administrator"), ["admin", "superadmin"],
      {"admin.benutzer": "w", "admin.profile": "w", "vorlagen.mandant": "w"}),
     ("user", "mandant", DE_EN("Benutzer", "User"), ["admin", "superadmin"], {}),
 ]
 
 SYSTEM_TABLES = [
-    "sys_beschreibungen", "sys_dropdowndaten", "sys_menudaten", "sys_dialogdaten", "sys_viewdaten", "sys_framedaten", "sys_layout",
+    "sys_dropdowndaten", "sys_menudaten", "sys_dialogdaten", "sys_viewdaten", "sys_framedaten", "sys_layout",
     "sys_systemdaten", "sys_control_dict", "sys_feld_aenderungshistorie", "sys_rechte", "sys_rollen", "sys_dimensionen",
     "sys_zugriffsprofile", "sys_anwendungen", "asy_systemdaten", "asy_feld_aenderungshistorie",
     # Phase 3 (Pruefung der Dialog-/View-Tabellen): Entwicklungs-, Release- und Importtabellen des Systems
-    "sys_ext_table", "sys_tooltipdaten", "sys_change_log", "sys_release_log", "sys_release_state",
+    "sys_ext_table", "sys_change_log", "sys_release_log", "sys_release_state",
     "dev_release", "dev_release_item", "dev_workflow_draft", "dev_workflow_draft_item",
 ]
 
@@ -68,6 +70,8 @@ RIGHTS = [
     ("design.mandant", "funktion", ["msy_layout"], DE_EN("Design des Mandanten", "Tenant design")),
     ("vorlagen.system", "funktion", ["sys_textvorlagen"], DE_EN("Systemvorlagen (Texte)", "System templates (texts)")),
     ("vorlagen.mandant", "funktion", ["msy_textvorlagen"], DE_EN("Vorlagen des Mandanten (Texte)", "Tenant templates (texts)")),
+    ("hilfe.system", "funktion", ["sys_beschreibungen", "sys_tooltipdaten"], DE_EN("Hilfe und Tooltips des Systems", "System help and tooltips")),
+    ("hilfe.mandant", "funktion", ["msy_beschreibungen", "msy_tooltipdaten"], DE_EN("Hilfe und Tooltips des Mandanten", "Tenant help and tooltips")),
     ("icons.pflege", "funktion", ["sys_icons"], DE_EN("Icons pflegen", "Maintain icons")),
     ("mandant.verwalten", "funktion",
      ["asy_mandanten", "asy_credentials", "msy_systemdaten", "msy_anwendungsdaten", "msy_ext_table", "msy_error_log",

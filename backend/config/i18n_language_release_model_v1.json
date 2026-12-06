@@ -5,6 +5,9 @@
   "in_scope_tables": [
     "sys_dropdowndaten",
     "sys_beschreibungen",
+    "sys_tooltipdaten",
+    "msy_beschreibungen",
+    "msy_tooltipdaten",
     "sys_textvorlagen",
     "msy_textvorlagen",
     "sys_icons",

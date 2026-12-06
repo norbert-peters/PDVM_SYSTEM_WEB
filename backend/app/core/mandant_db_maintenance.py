@@ -21,6 +21,22 @@ from app.core.access_index import TABLE as ZUGRIFF_TABLE, TECHNICAL_TABLES, ensu
 
 logger = logging.getLogger(__name__)
 
+# Standardtabellen jeder Mandanten-DB (werden von der Wartung angelegt, falls sie fehlen)
+STANDARD_MANDANT_TABLES = [
+    'msy_anwendungsdaten',
+    'msy_systemsteuerung',
+    'msy_layout',
+    'msy_security',
+    'msy_error_log',
+    'msy_error_acknowledgments',
+    'msy_systemdaten',
+    'msy_ext_table',
+    'msy_textvorlagen',
+    'msy_beschreibungen',  # Hilfe des Mandanten (Regel 1.27)
+    'msy_tooltipdaten',  # Tooltips des Mandanten (Regel 1.27)
+    'msy_feld_aenderungshistorie',
+]
+
 
 class MandantDatabaseMaintenance:
     """
@@ -62,18 +78,7 @@ class MandantDatabaseMaintenance:
         async with self.pool.acquire() as conn:
             # PHASE 1: Standard-System-Tabellen zuerst prüfen und warten
             # Diese müssen existieren bevor wir CONFIGS lesen können
-            standard_tables = [
-                'msy_anwendungsdaten',
-                'msy_systemsteuerung',
-                'msy_layout',
-                'msy_security',
-                'msy_error_log',
-                'msy_error_acknowledgments',
-                'msy_systemdaten',
-                'msy_ext_table',
-                'msy_textvorlagen',
-                'msy_feld_aenderungshistorie',
-            ]
+            standard_tables = list(STANDARD_MANDANT_TABLES)
             
             logger.info(f"📋 Phase 1: Standard-System-Tabellen ({len(standard_tables)})")
             for table_name in standard_tables:

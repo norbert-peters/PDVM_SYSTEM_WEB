@@ -9,6 +9,9 @@
   "in_scope_tables": [
     "sys_dropdowndaten",
     "sys_beschreibungen",
+    "sys_tooltipdaten",
+    "msy_beschreibungen",
+    "msy_tooltipdaten",
     "sys_textvorlagen",
     "msy_textvorlagen",
     "sys_icons",
@@ -74,9 +77,27 @@
       "review_required": true
     },
     "sys_beschreibungen": {
-      "mode": "MACHINE_ASSISTED",
+      "mode": "MANUAL",
       "decision_locked": true,
-      "review_rule": "Machine-Assisted Vorbelegung ist erlaubt; produktive Verwendung nur nach fachlicher Freigabe (approved).",
+      "review_rule": "Hilfetexte (DE-DE, EN-US) werden manuell gepflegt und von Hand uebersetzt (kein Uebersetzungsdienst, Entscheidung 2026-12-06); jede Aenderung ist zunaechst ein Entwurf (review), Freigabe (approved) durch die Rolle 'sys_hilfe'.",
+      "review_required": true
+    },
+    "sys_tooltipdaten": {
+      "mode": "MANUAL",
+      "decision_locked": true,
+      "review_rule": "Tooltips (DE-DE, EN-US) werden manuell gepflegt; Freigabe durch die Rolle 'sys_hilfe'.",
+      "review_required": true
+    },
+    "msy_beschreibungen": {
+      "mode": "MANUAL",
+      "decision_locked": true,
+      "review_rule": "Hilfetexte des Mandanten (ersetzen oder ergaenzen den Systemtext) werden manuell gepflegt; Freigabe durch die Rolle 'man_hilfe'.",
+      "review_required": true
+    },
+    "msy_tooltipdaten": {
+      "mode": "MANUAL",
+      "decision_locked": true,
+      "review_rule": "Tooltips des Mandanten (ersetzen den Systemtext) werden manuell gepflegt; Freigabe durch die Rolle 'man_hilfe'.",
       "review_required": true
     }
   }

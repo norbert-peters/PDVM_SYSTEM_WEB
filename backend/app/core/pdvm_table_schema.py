@@ -38,6 +38,7 @@ PDVM_TABLE_INDEXES = [
 # Mandantenübergreifende Strukturdaten und Layouts
 PDVM_SYSTEM_TABLES = [
     'sys_beschreibungen',
+    'sys_tooltipdaten',
     'sys_dropdowndaten',
     'sys_menudaten',
     'sys_dialogdaten',

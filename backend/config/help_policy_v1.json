@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "effective_date": "2026-12-06",
+  "notes": "Hilfe und Tooltips (docs/specs/PDVM_HILFE_TOOLTIPS_SPEC_V1.md, Regel 1.27): einzige Quelle fuer Sprachen, Blocktypen und Grenzen.",
+  "languages": ["DE-DE", "EN-US"],
+  "default_language": "DE-DE",
+  "target_types": {
+    "help": ["control", "frame", "view", "dialog", "app", "menu", "chapter"],
+    "tooltip": ["menu_item", "action"]
+  },
+  "tables": {
+    "help": {"system": "sys_beschreibungen", "mandant": "msy_beschreibungen"},
+    "tooltip": {"system": "sys_tooltipdaten", "mandant": "msy_tooltipdaten"}
+  },
+  "roles": {
+    "system": "sys_hilfe",
+    "mandant": "man_hilfe"
+  },
+  "block_types": {
+    "h1": {"fields": ["TEXT"]},
+    "h2": {"fields": ["TEXT"]},
+    "h3": {"fields": ["TEXT"]},
+    "p": {"fields": ["TEXT", "VARIANT"], "variants": ["normal", "lead", "small"]},
+    "note": {"fields": ["TEXT", "TITLE"]},
+    "important": {"fields": ["TEXT", "TITLE"]},
+    "warning": {"fields": ["TEXT", "TITLE"]},
+    "tip": {"fields": ["TEXT", "TITLE"]},
+    "ul": {"fields": ["ITEMS"]},
+    "ol": {"fields": ["ITEMS"]},
+    "image": {"fields": ["REF", "ALT", "CAPTION", "WIDTH"], "widths": [25, 50, 75, 100]},
+    "code": {"fields": ["TEXT"]},
+    "divider": {"fields": []}
+  },
+  "limits": {
+    "max_blocks": 200,
+    "max_text_chars": 5000,
+    "max_title_chars": 200,
+    "max_list_items": 50,
+    "max_tooltip_chars": 200,
+    "block_id_pattern": "^[a-z][a-z0-9]{0,11}$"
+  },
+  "images": {
+    "formats": ["png", "svg"],
+    "png_max_bytes": 409600,
+    "png_max_width": 1600,
+    "png_max_height": 1200,
+    "svg_max_bytes": 65536,
+    "max_total_bytes_per_table": 31457280
+  }
+}

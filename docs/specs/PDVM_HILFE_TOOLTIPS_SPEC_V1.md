@@ -1,6 +1,6 @@
 # PDVM Hilfe und Tooltips V1
 
-Status: Spezifikation mit Umsetzungsplan (Entscheidungen des Betreibers vom 2026-12-06 eingearbeitet, noch nichts umgesetzt)
+Status: Spezifikation mit Umsetzungsplan (Entscheidungen des Betreibers vom 2026-12-06 eingearbeitet); **Phase 0 umgesetzt (2026-12-06)**, Phase 1 bis 7 offen
 Datum: 2026-12-06
 Bezug: `ARCHITECTURE_RULES.md` (Regeln 1.1, 1.7a, 1.10, 1.12, 1.16 bis 1.20, 1.23, 1.26, 2.15, 2.16), `PDVM_ICONS_SPEC_V1.md`, `PDVM_TEXTVORLAGEN_SPEC_V1.md`, `PDVM_BERECHTIGUNGEN_KONZEPT_V1.md`, `PDVM_TABELLENTYPEN_UND_I18N_STRUKTUR_SPEC_V1.md`
 
@@ -256,19 +256,19 @@ Die Texte sind Vorschläge. Der Betreiber prüft Dialog für Dialog (Liste „En
 - Regel 1.1 (Router ohne SQL, Schreiben über Gateway), 1.7a/1.12 (System- und Mandantentabellen mit Basissätzen), 1.16 bis 1.19 (Sprachen, Pflichtumfang, Modus, Freigabe), 1.20 (Mandanten-DB-Update für die neuen Tabellen), 1.23 (`gilt_bis`), 1.26 (Rollen, Rechte, Sichtbarkeit), 2.15/2.16 (Control-Typen, Auswahlen aus Daten) werden eingehalten.
 - Die vier Stellen für `msy_`-Tabellen wie bei `msy_textvorlagen`: Gateway-Guard, Tabellenzuordnung in `pdvm_datenbank`, Wartung/Provisionierung (`mandant_db_maintenance`, `mandant_db_provisioning_service`), Aktualisierung bestehender Mandanten.
 - Abweichung von `PDVM_TABELLENTYPEN_UND_I18N_STRUKTUR_SPEC_V1.md` (Typ `infos_text` mit `TEXTS.<text_key>.values.<Sprache>`): Die Hilfetexte nutzen Sprachgruppen je Satz wie `sys_icons` und `sys_textvorlagen`, weil sie strukturierte Blöcke statt einzelner Zeichenketten sind und die Freigabe je Sprache gilt. Die I18N-Prüfwerkzeuge (`phaseC_*`) werden dafür angepasst.
-- Bereinigung beim Umstieg: `EN-EN` → `EN-US` in `sys_tooltipdaten`; der Schlüssel `"VALUES:"` (Tippfehler) und der Testsatz in `sys_beschreibungen` entfallen (Inhalt geht in die Erstbefüllung).
+- Bereinigung beim Umstieg: `EN-EN` → `EN-US` in `sys_tooltipdaten` (umgesetzt, `migrate_help_tables_v1.py`; der Resolver liest Altsätze mit `EN-EN` weiter). Der Testsatz `help: SYS_TEST` in `sys_beschreibungen` (altes Textmodell mit dem Schlüssel `"VALUES:"`) bleibt **bis Phase 5** bestehen, weil das Control `SYS_TABLE` ihn über `CONFIGS.help` referenziert; er wird mit der Erstbefüllung in das Blockmodell überführt, die Referenz entfällt, dann wird der Satz beendet (`gilt_bis`).
 
 ## 16. Umsetzungsplan
 
 Jede Phase endet mit Tests, Doku und (bei Datenänderungen) Backup, Dry-Run, `--apply --confirm-backup`.
 
-### Phase 0: Grundlagen
-- Spezifikation freigeben; Regel 1.27 in `ARCHITECTURE_RULES.md`.
-- `help_policy_v1.json`; Einträge in den I18N-Konfigurationen.
-- Rollen `sys_hilfe`, `man_hilfe` und Rechte `hilfe.system`, `hilfe.mandant` im Katalog (`seed_access_v1.py`), Bezeichnungen Deutsch/Englisch.
-- Tabellen `msy_beschreibungen`, `msy_tooltipdaten` samt Basissätzen: Provisionierung, Wartung, Update für bestehende Mandanten.
-- Datenbereinigung (`EN-EN` → `EN-US`, `"VALUES:"`).
-- **Abnahme:** Tabellen in allen Mandanten-DBs vorhanden, Rollen im Katalog, Tests grün.
+### Phase 0: Grundlagen (umgesetzt 2026-12-06)
+- Spezifikation freigegeben; Regel 1.27 in `ARCHITECTURE_RULES.md`.
+- `help_policy_v1.json` mit Loader `help_policy.py` (Konsistenzprüfung gegen die I18N-Policy); Einträge der vier Tabellen in den I18N-Konfigurationen (Modus `MANUAL`, `decision_locked`; `sys_beschreibungen` von `MACHINE_ASSISTED` auf `MANUAL`).
+- Rollen `sys_hilfe`, `man_hilfe` und Rechte `hilfe.system`, `hilfe.mandant` im Katalog (`seed_access_v1.py`, Bezeichnungen Deutsch/Englisch); `sys_beschreibungen` und `sys_tooltipdaten` sind aus dem Recht `system.tabellen` herausgenommen (jede Tabelle hängt an genau einem Recht).
+- Tabellen `msy_beschreibungen`, `msy_tooltipdaten` samt Basissätzen 000/555/666: `STANDARD_MANDANT_TABLES` (Wartung/neue Mandanten), `mandant_help_tables_update_v1.py` (bestehende Mandanten; angewandt auf `pdvm_standard`, `mandant`, `zentral_test_1`); `sys_tooltipdaten` in `PDVM_SYSTEM_TABLES`.
+- Datenbereinigung `EN-EN` → `EN-US` (`migrate_help_tables_v1.py`, auch in den Basissätzen von `sys_tooltipdaten`).
+- **Abnahme:** Tabellen in allen Mandanten-DBs vorhanden, Rollen im Katalog, `test_help_phase0.py` und die übrigen Tests grün.
 
 ### Phase 1: Backend-Kern
 - `help_service`: Block-Validierung, Auflösung (replace/append, Sprach- und Entwurfsregeln), Sichtbarkeit je Ziel, Cache mit Epoche.

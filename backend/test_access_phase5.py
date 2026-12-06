@@ -61,7 +61,7 @@ def test_catalog_options_come_from_the_catalogs():
 
 def test_an_admin_may_only_offer_roles_he_can_delegate():
     roles = {o["value"]: o for o in options(snapshot("admin"), "roles_mandant")}
-    assert set(roles) == {"admin", "user"} and not roles["admin"]["disabled"] and not roles["user"]["disabled"]  # DELEGABLE_BY enthaelt admin
+    assert set(roles) == {"admin", "user", "man_hilfe"} and not roles["admin"]["disabled"] and not roles["user"]["disabled"]  # DELEGABLE_BY enthaelt admin
     assert {"superadmin", "develop"} <= {o["value"] for o in options(snapshot("admin"), "roles_all")}
 
 

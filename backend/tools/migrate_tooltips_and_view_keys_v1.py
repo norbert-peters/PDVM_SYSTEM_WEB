@@ -90,7 +90,7 @@ def _base_tooltip_row(uid: uuid.UUID, name: str) -> Dict[str, Any]:
             "IS_TEMPLATE": uid_text in {str(BASE_UIDS["555"]), str(BASE_UIDS["666"])},
         },
         "DE-DE": {},
-        "EN-EN": {},
+        "EN-US": {},
     }
 
 
@@ -142,7 +142,7 @@ async def _load_tooltip_dataset(conn: asyncpg.Connection, dataset_uid: uuid.UUID
         daten = _as_json_object(row["daten"])
         daten.setdefault("ROOT", {})
         daten.setdefault("DE-DE", {})
-        daten.setdefault("EN-EN", {})
+        daten.setdefault("EN-US", {})
         return name, daten
 
     name = f"frame_tooltips_{str(frame_uid)[:8]}"
@@ -204,11 +204,11 @@ async def _migrate_frame_tooltips(conn: asyncpg.Connection) -> FrameMigrationSta
                 dataset_name, dataset_data = await _load_tooltip_dataset(conn, dataset_uid, frame_uid)
 
             de_group = _as_dict(dataset_data.get("DE-DE"))
-            en_group = _as_dict(dataset_data.get("EN-EN"))
+            en_group = _as_dict(dataset_data.get("EN-US"))
             changed_de = _merge_tooltip_entry(de_group, str(field_key), tooltip_text)
             changed_en = _merge_tooltip_entry(en_group, str(field_key), tooltip_text)
             dataset_data["DE-DE"] = de_group
-            dataset_data["EN-EN"] = en_group
+            dataset_data["EN-US"] = en_group
 
             if changed_de or changed_en:
                 dataset_dirty = True

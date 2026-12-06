@@ -337,7 +337,7 @@ async def _resolve_tooltip_text_from_ref(gcs, ref: Dict[str, Any]) -> Optional[s
     default_group = _as_text(root.get("DEFAULT_LANGUAGE") or "DE-DE")
 
     groups_to_try: List[str] = []
-    for candidate in [preferred_group, default_group, "DE-DE", "EN-EN"]:
+    for candidate in [preferred_group, default_group, "DE-DE", "EN-US", "EN-EN"]:  # EN-EN: Altsaetze
         c = _as_text(candidate)
         if c and c not in groups_to_try:
             groups_to_try.append(c)
