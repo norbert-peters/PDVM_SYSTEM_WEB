@@ -193,10 +193,14 @@ def test_a_new_user_gets_an_empty_rights_record_per_mandant(monkeypatch):
     assert all(c["gcs"] is None and c["daten"]["ACCESS"] == {"ROLES": [], "PROFILES": []} for c in created)  # Basissatz ohne Rechte
 
 
-def test_the_view_marks_users_without_a_password_as_not_activated(monkeypatch):
+def test_the_view_adds_the_login_name_and_the_activation_of_users_without_exposing_the_password(monkeypatch):
+    first, second = uuid.uuid4(), uuid.uuid4()
+    sql_seen = []
+
     class Conn:
         async def fetch(self, sql, uids):
-            return [{"uid": uids[0]}]
+            sql_seen.append(sql)
+            return [{"uid": first, "benutzer": "a@b.de", "unactivated": True}, {"uid": second, "benutzer": None, "unactivated": False}]
 
     class Acquire:
         async def __aenter__(self):
@@ -217,9 +221,10 @@ def test_the_view_marks_users_without_a_password_as_not_activated(monkeypatch):
             return Pool()
 
     monkeypatch.setattr(view_service, "PdvmDatabase", FakeDb)
-    first, second = uuid.uuid4(), uuid.uuid4()
-    assert asyncio.run(view_service._unactivated_users([{"uid": first}, {"uid": second}, {"uid": "kein-guid"}])) == {str(first)}
-    assert asyncio.run(view_service._unactivated_users([])) == set()
+    out = asyncio.run(view_service._user_columns([{"uid": first}, {"uid": second}, {"uid": "kein-guid"}]))
+    assert out == {str(first): {"benutzer": "a@b.de", "activated": False}, str(second): {"benutzer": "", "activated": True}}
+    assert "SELECT uid, benutzer, COALESCE(passwort, '') = '' AS unactivated" in sql_seen[0]  # nur die Pruefung, nie der Hash
+    assert asyncio.run(view_service._user_columns([])) == {}
 
 
 # --- Seed der Dialoge --------------------------------------------------------------------------------------------------
