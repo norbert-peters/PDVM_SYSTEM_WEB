@@ -120,23 +120,23 @@ export function PdvmSecretInput(props: {
           }}
         />
       ) : null}
-      <div style={{ display: 'flex', gap: 8 }}>
-        <input
-          id={props.id}
-          className="pdvm-pic__input"
-          type="password"
-          autoComplete="new-password"
-          value={secret}
-          placeholder={info?.exists ? 'Neues Passwort eingeben, um es zu ersetzen' : 'Passwort eingeben'}
-          disabled={disabled || busy || locked}
-          onChange={(e) => setSecret(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              void save()
-            }
-          }}
-        />
+      <input
+        id={props.id}
+        className="pdvm-pic__input"
+        type="password"
+        autoComplete="new-password"
+        value={secret}
+        placeholder={info?.exists ? 'Neues Passwort eingeben, um es zu ersetzen' : 'Passwort eingeben'}
+        disabled={disabled || busy || locked}
+        onChange={(e) => setSecret(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            void save()
+          }
+        }}
+      />
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="pdvm-pic__openBtn" disabled={disabled || busy || locked || !secret} onClick={() => void save()}>
           {busy ? 'Prüft & speichert…' : 'Speichern'}
         </button>
