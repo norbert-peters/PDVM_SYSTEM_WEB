@@ -292,6 +292,19 @@ def test_gateway_runs_the_guards_and_invalidates_the_access_of_all_sessions(db):
         run(central.delete_record_central(table_name=ar.RIGHTS_TABLE, uid=uuid.uuid4(), gcs=gcs_with(snapshot("admin"))))
 
 
+def test_assigning_a_mandant_later_creates_the_missing_rights_record(db, monkeypatch):
+    seen = []
+
+    async def ensure(user_uid, daten):
+        seen.append((str(user_uid), daten["MANDANTEN"]["LIST"]))
+        return 1
+
+    monkeypatch.setattr(members, "ensure_rights_for_new_user", ensure)
+    daten = {"MANDANTEN": {"LIST": [MANDANT], "DEFAULT": MANDANT}}
+    run(central.update_record_central(table_name="asy_benutzer", uid=TARGET, daten=daten, name="n"))
+    assert seen == [(TARGET, [MANDANT])]
+
+
 # --- Mitglieder und neue Benutzer ---------------------------------------------------------------------------------------
 
 def test_admin_adds_existing_users_by_email_without_revealing_more_than_the_outcome(db, monkeypatch):
