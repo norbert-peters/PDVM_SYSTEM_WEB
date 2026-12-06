@@ -1,0 +1,203 @@
+/* Grundlayout der Hilfetexte (Regel 1.27): nur Theme-Variablen, keine Farbliterale */
+
+.pdvm-help {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.pdvm-help__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
+
+.pdvm-help__section--append {
+  margin-top: var(--spacing-sm);
+  padding-top: var(--spacing-sm);
+  border-top: 1px solid var(--color-border-light);
+}
+
+.pdvm-help__appendTitle {
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-primary);
+}
+
+.pdvm-help__draftBadge {
+  align-self: flex-start;
+  padding: 1px var(--spacing-sm);
+  border-radius: var(--border-radius-md);
+  border: 1px solid var(--color-warning-border);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+}
+
+.pdvm-help__h1,
+.pdvm-help__h2,
+.pdvm-help__h3 {
+  margin: var(--spacing-sm) 0 0;
+  color: var(--color-text-primary);
+  font-weight: 800;
+}
+
+.pdvm-help__h1 { font-size: var(--font-size-xl); }
+.pdvm-help__h2 { font-size: var(--font-size-lg); }
+.pdvm-help__h3 { font-size: var(--font-size-base); }
+
+.pdvm-help__p { margin: 0; }
+.pdvm-help__p--lead { font-size: var(--font-size-base); color: var(--color-text-primary); }
+.pdvm-help__p--small { font-size: var(--font-size-xs); }
+
+.pdvm-help__list {
+  margin: 0;
+  padding-left: var(--spacing-lg);
+}
+
+.pdvm-help__callout {
+  padding: var(--spacing-sm) var(--spacing-md);
+  border-radius: var(--border-radius-md);
+  border: 1px solid var(--color-info-border);
+  border-left-width: 4px;
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
+}
+
+.pdvm-help__callout--important {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.pdvm-help__callout--warning {
+  border-color: var(--color-error-border);
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
+}
+
+.pdvm-help__callout--tip {
+  border-color: var(--color-success-border);
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.pdvm-help__calloutTitle {
+  font-weight: 800;
+  margin-bottom: 2px;
+}
+
+.pdvm-help__code,
+.pdvm-help__inlineCode {
+  font-family: var(--font-mono);
+  background: var(--color-background-secondary);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--border-radius-md);
+}
+
+.pdvm-help__code {
+  margin: 0;
+  padding: var(--spacing-sm);
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+.pdvm-help__inlineCode { padding: 0 4px; }
+
+.pdvm-help__divider {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--color-border-light);
+}
+
+.pdvm-help__figure {
+  margin: 0;
+  max-width: 100%;
+}
+
+.pdvm-help__figure figcaption {
+  margin-top: var(--spacing-xs);
+  font-size: var(--font-size-xs);
+}
+
+.pdvm-help__imagePlaceholder {
+  padding: var(--spacing-md);
+  text-align: center;
+  border: 1px dashed var(--color-border-medium);
+  border-radius: var(--border-radius-md);
+  background: var(--color-background-secondary);
+}
+
+.pdvm-help__link {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+}
+
+/* Fenster */
+.pdvm-help-modal {
+  width: min(720px, 96vw);
+  max-height: min(85vh, 820px);
+}
+
+.pdvm-help-modal__status {
+  padding: var(--spacing-md) 0;
+  color: var(--color-text-secondary);
+}
+
+.pdvm-help-modal__hint {
+  margin-bottom: var(--spacing-sm);
+  padding: var(--spacing-xs) var(--spacing-sm);
+  border-radius: var(--border-radius-md);
+  border: 1px solid var(--color-info-border);
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
+  font-size: var(--font-size-xs);
+}
+
+.pdvm-help-modal__validation {
+  margin-bottom: var(--spacing-sm);
+  padding: var(--spacing-xs) var(--spacing-sm);
+  border-radius: var(--border-radius-md);
+  border: 1px solid var(--color-error-border);
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
+  font-size: var(--font-size-xs);
+}
+
+.pdvm-help-modal__back {
+  height: 32px;
+  padding: 0 var(--spacing-sm);
+  border-radius: var(--border-radius-md);
+  border: 1px solid var(--color-border-medium);
+  background: var(--color-background-primary);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+/* „?“-Knopf (Dialog-, View- und Anwendungskopf) */
+.pdvm-help-btn {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--color-border-medium);
+  background: var(--color-background-secondary);
+  color: var(--color-text-primary);
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pdvm-help-btn:hover {
+  background: var(--state-hover);
+}

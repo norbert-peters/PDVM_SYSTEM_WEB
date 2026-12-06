@@ -37,6 +37,8 @@ import { PdvmJsonEditor, type PdvmJsonEditorHandle, type PdvmJsonEditorMode } fr
 import { PdvmDialogModal, type PdvmDialogModalField } from '../common/PdvmDialogModal'
 import { PdvmDialogInfoModal, type PdvmDialogInfoItem, type PdvmDialogInfoTab } from './PdvmDialogInfoModal'
 import { PdvmInputControl, type PdvmDropdownOption, type PdvmElementDefinition, type PdvmElementField } from '../common/PdvmInputControl'
+import { PdvmHelpButton } from '../help/PdvmHelpButton'
+import type { HelpTarget } from '../help/PdvmHelpModal'
 import { PdvmTabLabel } from '../common/PdvmTabLabel'
 import { useAuth } from '../../hooks/useAuth'
 import '../../styles/components/dialog.css'
@@ -77,6 +79,13 @@ type PicDef = {
 
 function asObject(value: any): Record<string, any> {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, any>) : {}
+}
+
+/** Hilfeziel eines Dialogfelds: das aufgelöste Control (Regel 1.27), sonst die Control-Referenz am Feld. */
+function controlHelpTarget(def: PicDef, resolvedUid?: string | null): HelpTarget | undefined {
+  const candidates = [resolvedUid, (def as any).CONTROL_UID, (def as any).dict_ref, def.key]
+  const uid = candidates.map((c) => String(c ?? '').trim()).find((c) => isUuidString(c))
+  return uid ? { type: 'control', uid: uid.toLowerCase() } : undefined
 }
 
 function readCfgValue(source: any, keys: string[]): any {
@@ -5190,6 +5199,13 @@ export default function PdvmDialogPage() {
               >
                 i
               </button>
+              <PdvmHelpButton
+                target={isUuidString(dialogGuid) ? { type: 'dialog', uid: String(dialogGuid).toLowerCase() } : null}
+                name={title}
+              />
+              {isEditLikeModule && isUuidString(activeModuleGuid) ? (
+                <PdvmHelpButton target={{ type: 'frame', uid: activeModuleGuid.toLowerCase() }} name={String(activeModule?.head || title)} />
+              ) : null}
             </div>
             {selectedRecordSubtitle ? (
               <div style={{ fontSize: 14, fontWeight: 700, fontStyle: 'italic', opacity: 0.9 }}>{selectedRecordSubtitle}</div>
@@ -5770,7 +5786,8 @@ export default function PdvmDialogPage() {
                             <PdvmInputControl
                               key={fieldKey}
                               label={d.label || d.name || feld}
-                              tooltip={d.tooltip}
+                              tooltip={controlHelpTarget(d, resolvedControl?.uid) ? undefined : d.tooltip}
+                              helpTarget={controlHelpTarget(d, resolvedControl?.uid)}
                               type={type === 'multi_dropdown' ? 'multi_dropdown' : (type as any)}
                               value={rawValue}
                               onChange={onChange}
@@ -5785,7 +5802,11 @@ export default function PdvmDialogPage() {
                                   ? String((d as any).lookupTable || '').trim() || resolveGoSelectViewTable(d.configs, (d as any).CONTROL)
                                   : undefined
                               }
-                              helpText={validationMessage ? `${validationMessage}${d.tooltip ? ` · ${d.tooltip}` : ''}` : (d.tooltip || '')}
+                              helpText={
+                                controlHelpTarget(d, resolvedControl?.uid)
+                                  ? validationMessage || null
+                                  : validationMessage ? `${validationMessage}${d.tooltip ? ` · ${d.tooltip}` : ''}` : (d.tooltip || '')
+                              }
                               resolutionWarning={String((d as any).resolution_warning || '').trim() || undefined}
                               elementTemplate={elementRuntime.elementTemplate}
                               elementFields={elementRuntime.elementFields}
@@ -6224,7 +6245,8 @@ export default function PdvmDialogPage() {
                                     <PdvmInputControl
                                       key={fieldKey}
                                       label={d.label || d.name || feld}
-                                      tooltip={d.tooltip}
+                                      tooltip={controlHelpTarget(d, resolvedControl?.uid) ? undefined : d.tooltip}
+                                      helpTarget={controlHelpTarget(d, resolvedControl?.uid)}
                                       type={type === 'multi_dropdown' ? 'multi_dropdown' : (type as any)}
                                       value={rawValue}
                                       onChange={onChange}
@@ -6239,7 +6261,11 @@ export default function PdvmDialogPage() {
                                           ? String((d as any).lookupTable || '').trim() || resolveGoSelectViewTable(d.configs, (d as any).CONTROL)
                                           : undefined
                                       }
-                                      helpText={validationMessage ? `${validationMessage}${d.tooltip ? ` · ${d.tooltip}` : ''}` : (d.tooltip || '')}
+                                      helpText={
+                                        controlHelpTarget(d, resolvedControl?.uid)
+                                          ? validationMessage || null
+                                          : validationMessage ? `${validationMessage}${d.tooltip ? ` · ${d.tooltip}` : ''}` : (d.tooltip || '')
+                                      }
                                       resolutionWarning={String((d as any).resolution_warning || '').trim() || undefined}
                                       elementTemplate={elementRuntime.elementTemplate}
                                       elementFields={elementRuntime.elementFields}

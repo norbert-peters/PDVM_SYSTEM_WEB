@@ -12,6 +12,8 @@ import { PdvmIconUpload } from './PdvmIconUpload'
 import { PdvmAccessMap, PdvmAccessPicker, PdvmGrantList, PdvmStringList } from './PdvmAccessControls'
 import { dateToPdvmFloat, pdvmFloatToDate, pdvmNowFloat } from '../../utils/pdvmDateTime'
 import { readRootCssVar } from '../../utils/themeTokens'
+import { PdvmHelpModal, type HelpTarget } from '../help/PdvmHelpModal'
+import { uiText } from '../../i18n/uiTexts'
 import './PdvmInputControl.css'
 
 export type PdvmInputType = 'string' | 'number' | 'text' | 'dropdown' | 'multi_dropdown' | 'true_false' | 'datetime' | 'date' | 'time' | 'go_select_view' | 'element_list' | 'elemente_list' | 'group_list'
@@ -531,6 +533,8 @@ export function PdvmInputControl(props: {
   lookupTable?: string
   helpText?: string | null
   helpEnabled?: boolean
+  /** Ziel der Hilfe (Regel 1.27); gesetzt: „?“ und F1 öffnen die Hilfe aus der Datenbank, Tooltip am Feld entfällt */
+  helpTarget?: HelpTarget | null
   controlDebug?: Record<string, any> | null
   elementTemplate?: Record<string, any> | null
   elementLabelKeys?: string[]
@@ -1224,7 +1228,20 @@ export function PdvmInputControl(props: {
   }
 
   return (
-    <div className={`pdvm-pic${props.readOnly ? ' pdvm-pic--readonly' : ''}`} title={props.tooltip || undefined}>
+    <div
+      className={`pdvm-pic${props.readOnly ? ' pdvm-pic--readonly' : ''}${showHelpButton ? ' pdvm-pic--hasHelp' : ''}`}
+      title={props.helpTarget ? undefined : props.tooltip || undefined}
+      onKeyDown={
+        showHelpButton
+          ? (event) => {
+              if (event.key === 'F1') {
+                event.preventDefault()
+                setHelpOpen(true)
+              }
+            }
+          : undefined
+      }
+    >
       <div className="pdvm-pic__labelRow">
         <label className="pdvm-pic__label" htmlFor={props.id}>
           {props.label}
@@ -1252,8 +1269,8 @@ export function PdvmInputControl(props: {
             <button
               type="button"
               className="pdvm-pic__helpBtn"
-              title="Hilfe"
-              aria-label="Hilfe"
+              title={uiText('help.buttonF1')}
+              aria-label={uiText('help.button')}
               tabIndex={-1}
               onClick={() => setHelpOpen(true)}
               disabled={false}
@@ -1726,15 +1743,25 @@ export function PdvmInputControl(props: {
         onCancel={() => setTextModalOpen(false)}
       />
 
-      <PdvmDialogModal
-        open={helpOpen}
-        kind="info"
-        title={`Hilfe: ${props.label}`}
-        message={helpText || 'Noch keine Hilfe hinterlegt.'}
-        confirmLabel="OK"
-        onCancel={() => setHelpOpen(false)}
-        onConfirm={() => setHelpOpen(false)}
-      />
+      {props.helpTarget ? (
+        <PdvmHelpModal
+          open={helpOpen}
+          target={props.helpTarget}
+          name={props.label}
+          message={helpText}
+          onClose={() => setHelpOpen(false)}
+        />
+      ) : (
+        <PdvmDialogModal
+          open={helpOpen}
+          kind="info"
+          title={`Hilfe: ${props.label}`}
+          message={helpText || 'Noch keine Hilfe hinterlegt.'}
+          confirmLabel="OK"
+          onCancel={() => setHelpOpen(false)}
+          onConfirm={() => setHelpOpen(false)}
+        />
+      )}
 
       <PdvmDialogModal
         open={controlOpen}

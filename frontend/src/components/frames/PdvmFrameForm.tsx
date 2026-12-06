@@ -21,8 +21,10 @@ export function PdvmFrameForm(props: {
   mode?: 'create' | 'edit'
   /** Gespeicherter Stand als Basis der Sperre im Modus `edit` (nicht der Entwurf in `data`). */
   savedData?: Record<string, any>
+  /** Hilfe aus der Datenbank (Regel 1.27); `false` vor der Anmeldung, wo es noch keine Sitzung für die Hilfe-API gibt. */
+  dbHelp?: boolean
 }) {
-  const { frame, data, onChange, errors = [], disabled, mode = 'create', savedData } = props
+  const { frame, data, onChange, errors = [], disabled, mode = 'create', savedData, dbHelp = true } = props
   const firstTab = frame.tabs[0]?.index ?? 1
   const [activeTab, setActiveTab] = useState<number>(firstTab)
 
@@ -95,7 +97,7 @@ export function PdvmFrameForm(props: {
             <PdvmInputControl
               key={field.key}
               label={field.label}
-              tooltip={field.tooltip}
+              tooltip={dbHelp && field.control_uid ? undefined : field.tooltip}
               type={field.type as 'string' | 'text' | 'text_popup' | 'number' | 'true_false' | 'password' | 'password_input' | 'dropdown' | 'icon_picker' | 'icon_color' | 'icon_upload'}
               value={raw ?? field.default ?? ''}
               onChange={(value) => onChange(writeFieldValue(data, field, value))}
@@ -104,7 +106,14 @@ export function PdvmFrameForm(props: {
               disabled={disabled}
               resolvedConfigs={field.configs}
               options={field.options}
-              helpText={fieldError ? `${fieldError}${field.tooltip ? ` · ${field.tooltip}` : ''}` : field.tooltip}
+              helpTarget={dbHelp && field.control_uid ? { type: 'control', uid: field.control_uid } : undefined}
+              helpText={
+                dbHelp && field.control_uid
+                  ? fieldError || null
+                  : fieldError
+                    ? `${fieldError}${field.tooltip ? ` · ${field.tooltip}` : ''}`
+                    : field.tooltip
+              }
             />
           )
         })}

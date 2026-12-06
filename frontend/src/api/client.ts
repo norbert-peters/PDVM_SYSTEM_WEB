@@ -1290,6 +1290,8 @@ export interface AccessMe {
   mode: string
   legacy: boolean
   apps?: string[]
+  /** Anwendungsschlüssel → UID in `sys_anwendungen` (Ziel der Anwendungshilfe) */
+  app_uids?: Record<string, string>
   start_menu?: string
 }
 
@@ -1311,6 +1313,48 @@ export interface AccessCatalogOption {
   value: string
   label: string
   disabled?: boolean
+}
+
+/** Hilfe und Tooltips (Regel 1.27, `docs/specs/PDVM_HILFE_TOOLTIPS_SPEC_V1.md`) */
+export type HelpTargetType = 'control' | 'frame' | 'view' | 'dialog' | 'app' | 'menu' | 'chapter'
+
+export interface HelpBlock {
+  ID: string
+  TYPE: 'h1' | 'h2' | 'h3' | 'p' | 'note' | 'important' | 'warning' | 'tip' | 'ul' | 'ol' | 'image' | 'code' | 'divider'
+  TEXT?: string
+  TITLE?: string
+  VARIANT?: 'normal' | 'lead' | 'small'
+  ITEMS?: string[]
+  REF?: string
+  ALT?: string
+  CAPTION?: string
+  WIDTH?: number
+}
+
+export interface HelpSection {
+  source: 'system' | 'mandant'
+  mode: 'base' | 'replace' | 'append'
+  draft: boolean
+  blocks: HelpBlock[]
+}
+
+export interface HelpResolved {
+  exists: boolean
+  language: string
+  fallback: boolean
+  title: string
+  sections: HelpSection[]
+  source: 'system' | 'mandant' | 'both' | 'none'
+  draft: boolean
+  type: string
+  uid: string
+  can_edit: { system: boolean; mandant: boolean }
+  has_draft: boolean
+}
+
+export const helpAPI = {
+  get: async (type: HelpTargetType, uid: string, language: string, context?: string): Promise<HelpResolved> =>
+    (await api.get(`/help/${encodeURIComponent(type)}/${encodeURIComponent(uid)}`, { params: { language, context } })).data,
 }
 
 // Default export for backward compatibility

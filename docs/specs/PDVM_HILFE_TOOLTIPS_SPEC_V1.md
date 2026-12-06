@@ -1,6 +1,6 @@
 # PDVM Hilfe und Tooltips V1
 
-Status: Spezifikation mit Umsetzungsplan (Entscheidungen des Betreibers vom 2026-12-06 eingearbeitet); **Phase 0 und Phase 1 umgesetzt (2026-12-06)**, Phase 2 bis 7 offen
+Status: Spezifikation mit Umsetzungsplan (Entscheidungen des Betreibers vom 2026-12-06 eingearbeitet); **Phase 0 und Phase 1 umgesetzt (2026-12-06), Phase 2 umgesetzt (2026-12-06)**, Phase 3 bis 7 offen
 Datum: 2026-12-06
 Bezug: `ARCHITECTURE_RULES.md` (Regeln 1.1, 1.7a, 1.10, 1.12, 1.16 bis 1.20, 1.23, 1.26, 2.15, 2.16), `PDVM_ICONS_SPEC_V1.md`, `PDVM_TEXTVORLAGEN_SPEC_V1.md`, `PDVM_BERECHTIGUNGEN_KONZEPT_V1.md`, `PDVM_TABELLENTYPEN_UND_I18N_STRUKTUR_SPEC_V1.md`
 
@@ -279,9 +279,12 @@ Jede Phase endet mit Tests, Doku und (bei Datenänderungen) Backup, Dry-Run, `--
 - **Messung** (Entwicklungsdatenbank, System- und Mandanten-DB lokal): Auflösung kalt etwa 2 ms, warm unter 0,5 ms (Ziel 20 ms warm).
 - **Abnahme:** `test_help_phase1.py` (Auflösung, Rollen, Sichtbarkeit, Freigabe, Validierung, Cache, API) grün; Ablauf Entwurf → Freigabe → Mandanten-Ergänzung → Zurücksetzen gegen die echten Datenbanken geprüft.
 
-### Phase 2: Anzeige
-- `PdvmHelpRenderer`, `help.css`, `PdvmHelpModal` (Anzeige), `PdvmHelpButton` im Eingabefeld und in den Kopfzeilen von Dialog, View, Frame, Anwendung; Ziel-Angaben in den Laufzeitantworten; Taste F1.
-- **Abnahme:** Hilfe aus Testsätzen in allen Blocktypen sichtbar, Layout in Hell und Dunkel, Tastaturbedienung.
+### Phase 2: Anzeige (umgesetzt 2026-12-06)
+- `components/help/`: `helpInline` (Inline-Auszeichnung ohne HTML, Links nur `https://` und `help:<Typ>/<UID>`), `PdvmHelpRenderer` + `help.css` (nur Theme-Variablen; Bilder noch Platzhalter mit Alternativtext bis Phase 3), `PdvmHelpModal` (TanStack-Query-Abruf `GET /api/help/{Typ}/{UID}`, Zustände laden/Fehler/„Noch keine Hilfe vorhanden“, Hinweis bei Rückfall auf Deutsch, Entwurfskennzeichen, interne Links mit „Zurück“, Esc) und `PdvmHelpButton`.
+- `PdvmInputControl`: Prop `helpTarget`; „?“ und **F1** im fokussierten Feld öffnen die Hilfe, die aktuelle Validierungsmeldung erscheint oberhalb; mit Ziel entfällt der Tooltip am Feld; ohne Ziel bleibt das bisherige Hilfefenster (Login-Frames ohne Sitzung: `PdvmFrameForm dbHelp={false}`).
+- Ziele: Control je Feld in Frame-Formularen und Dialog-Feldern (aufgelöste Control-UID), Dialog und Frame (aktiver Reiter) im Dialogkopf, View im View-Kopf, Anwendung im Anwendungskopf (`GET /api/access/me` liefert `app_uids`).
+- Menüs und Aktionen (Tooltips) folgen in Phase 4; der Dialog-Kopf-Knopf für Frames erscheint nur im Reiter mit Frame-Modul.
+- **Abnahme:** `tsc --noEmit` und Theme-Wächter grün; Sichtprüfung im Browser (Hell/Dunkel, Tastatur) durch den Betreiber.
 
 ### Phase 3: Pflege
 - `PdvmHelpEditor` mit Parallelansicht, Entwurf/Freigabe, Mandanten-Überschreibung (Ersetzen/Ergänzen, Zurück auf Standard), Bild-Upload samt Auslieferung (Abschnitt 7), „Hilfe anlegen“ bei leerem Ziel.

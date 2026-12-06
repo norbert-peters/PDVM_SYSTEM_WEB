@@ -10,6 +10,7 @@ import {
   type ViewMatrixResponse,
 } from '../../api/client'
 import { formatPdvmDateDE } from '../../utils/pdvmDateTime'
+import { PdvmHelpButton } from '../help/PdvmHelpButton'
 
 import './PdvmViewPage.css'
 
@@ -820,7 +821,10 @@ export function PdvmViewPageContent({
       <div className="pdvm-view__fixed">
         <div className="pdvm-view__headerRow">
           <div className="pdvm-view__title">
-            <h3 className="pdvm-view__name">{defQuery.data?.name || 'View'}</h3>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <h3 className="pdvm-view__name">{defQuery.data?.name || 'View'}</h3>
+              <PdvmHelpButton target={{ type: 'view', uid: String(viewGuid).toLowerCase() }} name={defQuery.data?.name || 'View'} />
+            </div>
             <div className="pdvm-view__meta">
               VIEW_GUID: {viewGuid} · Tabelle: {matrixQuery.data?.table || defQuery.data?.root?.TABLE || ''} · Treffer: {totalAfterFilter}
               {meta?.table_truncated ? <span style={{ marginLeft: 8, color: 'var(--color-warning-text)', fontWeight: 800 }}>(gekürzt)</span> : null}

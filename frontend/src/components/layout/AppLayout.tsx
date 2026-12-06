@@ -4,6 +4,8 @@
  */
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { accessAPI } from '../../api/client';
 import { Header } from './Header';
 import { StichtagsBar } from './StichtagsBar';
 import { Sidebar } from './Sidebar';
@@ -60,6 +62,10 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
   // App-Icon mit dem Namen der Anwendung (Kleinbuchstaben), nur wenn es im Katalog existiert
   const appIconKey = String(menu.currentApp ?? '').trim().toLowerCase();
   const appIconRef = appIconKey && iconBundle?.apps[appIconKey] ? `app:${appIconKey}` : undefined;
+  // Anwendungshilfe (Regel 1.27): UID der Anwendung aus dem Zugriffssnapshot der Sitzung
+  const accessQuery = useQuery({ queryKey: ['access', 'me'], queryFn: () => accessAPI.me(), staleTime: 5 * 60_000 });
+  const appUid = appIconKey ? accessQuery.data?.app_uids?.[appIconKey] : undefined;
+  const appHelpTarget = appUid ? { type: 'app' as const, uid: appUid } : undefined;
   
   // Lade Startmenü nach Mount
   useEffect(() => {
@@ -128,7 +134,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
 
       {/* Stichtagsbar als eigene Layout-Zeile unter dem Header */}
       <div className="stichtags-row">
-        <StichtagsBar heading={appHeading} headingIcon={appIconRef} />
+        <StichtagsBar heading={appHeading} headingIcon={appIconRef} helpTarget={appHelpTarget} />
       </div>
       
       {/* Horizontales Menü (GRUND) */}

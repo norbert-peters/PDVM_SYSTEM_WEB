@@ -219,7 +219,7 @@ export default function Login({ onLogin }: LoginProps) {
 
         {frames && view === 'login' ? (
           <form onSubmit={handleLogin} style={styles.form}>
-            <PdvmFrameForm frame={frames.login} data={formData} onChange={setFormData} disabled={busy} />
+            <PdvmFrameForm frame={frames.login} data={formData} onChange={setFormData} disabled={busy} dbHelp={false} />
             <button type="button" onClick={startForgot} style={styles.linkButton}>
               {uiText('login.forgotLink')}
             </button>
@@ -234,7 +234,7 @@ export default function Login({ onLogin }: LoginProps) {
           <form onSubmit={handleForgot} style={styles.form}>
             <h2 style={styles.heading}>{uiText('login.forgot.title')}</h2>
             <p style={styles.hint}>{uiText('login.forgot.hint')}</p>
-            <PdvmFrameForm frame={frames.forgot} data={formData} onChange={setFormData} disabled={busy} />
+            <PdvmFrameForm frame={frames.forgot} data={formData} onChange={setFormData} disabled={busy} dbHelp={false} />
             {messages}
             <button type="submit" disabled={busy} style={styles.button}>{uiText('login.forgot.submit')}</button>
             <button type="button" onClick={() => switchView('login')} style={styles.linkButton}>{uiText('login.back')}</button>
@@ -245,7 +245,7 @@ export default function Login({ onLogin }: LoginProps) {
           <form onSubmit={handleChange} style={styles.form}>
             <h2 style={styles.heading}>{uiText('login.change.title')}</h2>
             <p style={styles.hint}>{uiText('login.change.hint')}</p>
-            <PdvmFrameForm frame={frames.change} data={formData} onChange={setFormData} disabled={busy} />
+            <PdvmFrameForm frame={frames.change} data={formData} onChange={setFormData} disabled={busy} dbHelp={false} />
             {messages}
             <button type="submit" disabled={busy} style={styles.button}>{uiText('login.change.submit')}</button>
             <button type="button" onClick={cancelChange} style={styles.linkButton}>{uiText('action.cancel')}</button>

@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.api.gcs import get_gcs_instance
-from app.core import access_catalog, access_service, mandant_member_service
+from app.core import access_catalog, access_records, access_service, mandant_member_service
 from app.core.access_errors import AccessDeniedError
 
 router = APIRouter()
@@ -45,6 +45,7 @@ async def get_my_access(gcs=Depends(get_gcs_instance)):
         "mode": snapshot.mode,
         "legacy": snapshot.legacy,
         "apps": sorted(snapshot.apps),
+        "app_uids": {key: access_records.application_uid(key) for key in sorted(snapshot.apps)},
         "start_menu": snapshot.start_menu,
     }
 

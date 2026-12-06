@@ -2,14 +2,18 @@ import React, { useEffect, useState } from 'react';
 import { PdvmDateTimePicker, nowLocalIso } from '../common/PdvmDateTimePicker';
 import { PdvmIcon } from '../common/PdvmIcon';
 import { gcsAPI } from '../../api/client';
+import { PdvmHelpButton } from '../help/PdvmHelpButton';
+import type { HelpTarget } from '../help/PdvmHelpModal';
 
 interface StichtagsBarProps {
   heading: string;
   /** Icon-Referenz der Anwendung (z. B. `app:administration`), nur gesetzt wenn es existiert */
   headingIcon?: string;
+  /** Hilfe zur Anwendung (Regel 1.27) */
+  helpTarget?: HelpTarget;
 }
 
-export const StichtagsBar: React.FC<StichtagsBarProps> = ({ heading, headingIcon }) => {
+export const StichtagsBar: React.FC<StichtagsBarProps> = ({ heading, headingIcon, helpTarget }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -72,6 +76,7 @@ export const StichtagsBar: React.FC<StichtagsBarProps> = ({ heading, headingIcon
       <div className="stichtags-bar-center">
         {headingIcon ? <PdvmIcon icon={headingIcon} size={24} /> : null}
         <span className="stichtags-bar-heading">{heading}</span>
+        <PdvmHelpButton target={helpTarget} name={heading} />
       </div>
 
       <div className="stichtags-bar-right">
