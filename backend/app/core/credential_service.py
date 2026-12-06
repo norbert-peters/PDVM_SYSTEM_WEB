@@ -37,6 +37,10 @@ class CredentialError(ValueError):
     pass
 
 
+class CredentialDenied(CredentialError):
+    """Keine Berechtigung fuer diesen Zugang (API: 403)."""
+
+
 def credential_uid(name: str) -> uuid.UUID:
     return uuid.uuid5(_NS, name)
 
@@ -104,18 +108,27 @@ async def _find_row(name: str) -> Optional[Dict[str, Any]]:
 
 
 async def credential_info(name: str) -> Dict[str, Any]:
-    """Metadaten ohne Passwort: vorhanden?, Quelle, Benutzer, SSL, Stand."""
+    """Metadaten ohne Passwort: vorhanden?, Quelle, Benutzer, SSL, Stand, Besitzer-Mandant, Vorgaengerwert vorhanden?."""
     name = validate_name(name)
     if credential_store.is_env_credential(name):
         cred = credential_store.get_credential(name)
         return {"name": name, "exists": True, "source": "env", "user": cred.user if cred else None,
-                "ssl": bool(cred.ssl) if cred else False, "updated_at": None}
+                "ssl": bool(cred.ssl) if cred else False, "updated_at": None, "owner": None, "has_previous": False}
     row = await _find_row(name)
-    entry = _as_dict(_as_dict(row.get("daten") if row else None).get("CREDENTIAL"))
+    daten = _as_dict(row.get("daten") if row else None)
+    entry = _as_dict(daten.get("CREDENTIAL"))
     exists = bool(entry.get("PASSWORD"))
     return {"name": name, "exists": exists, "source": "store" if exists else None,
             "user": entry.get("USER") or None, "ssl": bool(entry.get("SSL", False)),
-            "updated_at": entry.get("UPDATED_AT")}
+            "updated_at": entry.get("UPDATED_AT"), "owner": _as_dict(daten.get("ROOT")).get("OWNER") or None,
+            "has_previous": bool(_as_dict(entry.get("PREVIOUS")).get("PASSWORD"))}
+
+
+async def credential_owner(name: str) -> Optional[str]:
+    """Mandant (UID, klein geschrieben), der den gespeicherten Zugang angelegt hat; None bei Zugaengen ohne Besitzer."""
+    row = await _find_row(validate_name(name))
+    owner = _as_dict(_as_dict(row.get("daten") if row else None).get("ROOT")).get("OWNER")
+    return str(owner).strip().lower() if owner else None
 
 
 async def set_credential(
@@ -123,10 +136,16 @@ async def set_credential(
     password: str,
     *,
     user: Optional[str] = None,
-    ssl: bool = False,
+    ssl: Optional[bool] = None,
+    owner: Optional[str] = None,
     actor_user_uid: Optional[Any] = None,
     actor_ip: Optional[str] = None,
 ) -> Dict[str, Any]:
+    """Setzt Passwort (und Benutzer) eines gespeicherten Zugangs.
+
+    Der bisherige Wert bleibt als `PREVIOUS` erhalten (Rueckweg fuer den Superadmin, `rollback_credential`). Ohne `user`
+    bleibt der gespeicherte Benutzer bestehen; `owner` (Mandant) wird nur beim Anlegen gesetzt und sonst beibehalten.
+    """
     name = validate_name(name)
     if not password:
         raise CredentialError("Passwort darf nicht leer sein")
@@ -134,16 +153,25 @@ async def set_credential(
         raise CredentialError(f"'{name}' ist in der Konfiguration (.env) definiert und hier nicht änderbar")
 
     uid = credential_uid(name)
-    daten = {
-        "ROOT": {"TABLE": TABLE, "SELF_NAME": name},
-        "CREDENTIAL": {
-            "USER": (user or "").strip(),
-            "PASSWORD": secret_box.encrypt(password),
-            "SSL": bool(ssl),
-            "UPDATED_AT": now_pdvm_str(),
-        },
+    row = await _find_row(name)
+    old_daten = _as_dict(row.get("daten") if row else None)
+    old = _as_dict(old_daten.get("CREDENTIAL"))
+    kept_owner = _as_dict(old_daten.get("ROOT")).get("OWNER")
+    root = {"TABLE": TABLE, "SELF_NAME": name}
+    if kept_owner or owner:
+        root["OWNER"] = str(kept_owner or owner).strip().lower()
+    entry: Dict[str, Any] = {
+        "USER": (user if user is not None else str(old.get("USER") or "")).strip(),
+        "PASSWORD": secret_box.encrypt(password),
+        "SSL": bool(ssl) if ssl is not None else bool(old.get("SSL", False)),
+        "UPDATED_AT": now_pdvm_str(),
     }
-    if await _find_row(name):
+    if actor_user_uid:
+        entry["UPDATED_BY"] = str(actor_user_uid)
+    if old.get("PASSWORD"):
+        entry["PREVIOUS"] = {k: old[k] for k in ("USER", "PASSWORD", "SSL", "UPDATED_AT") if k in old}
+    daten = {"ROOT": root, "CREDENTIAL": entry}
+    if row:
         await update_record_central(
             table_name=TABLE, uid=uid, daten=daten, name=name, actor_user_uid=actor_user_uid, actor_ip=actor_ip
         )
@@ -152,5 +180,34 @@ async def set_credential(
             table_name=TABLE, uid=uid, daten=daten, name=name, actor_user_uid=actor_user_uid, actor_ip=actor_ip
         )
     await refresh_credentials()
-    logger.info("Zugangsdaten '%s' gesetzt", name)  # nie das Passwort loggen
+    logger.warning("Zugangsdaten '%s' gesetzt (Benutzer %s)", name, actor_user_uid)  # nie das Passwort loggen
+    return await credential_info(name)
+
+
+async def rollback_credential(
+    name: str, *, actor_user_uid: Optional[Any] = None, actor_ip: Optional[str] = None
+) -> Dict[str, Any]:
+    """Stellt den vorherigen Wert wieder her; der aktuelle Wert wird dabei zum Vorgaengerwert (zweimal = wieder vorwaerts)."""
+    name = validate_name(name)
+    if credential_store.is_env_credential(name):
+        raise CredentialError(f"'{name}' ist in der Konfiguration (.env) definiert und hier nicht änderbar")
+    row = await _find_row(name)
+    daten = _as_dict(row.get("daten") if row else None)
+    entry = _as_dict(daten.get("CREDENTIAL"))
+    previous = _as_dict(entry.get("PREVIOUS"))
+    if not previous.get("PASSWORD"):
+        raise CredentialError("Es gibt keinen vorherigen Wert")
+    current = {k: entry[k] for k in ("USER", "PASSWORD", "SSL", "UPDATED_AT") if k in entry}
+    restored = dict(previous)
+    restored["PREVIOUS"] = current
+    restored["UPDATED_AT"] = now_pdvm_str()
+    if actor_user_uid:
+        restored["UPDATED_BY"] = str(actor_user_uid)
+    new_daten = dict(daten)
+    new_daten["CREDENTIAL"] = restored
+    await update_record_central(
+        table_name=TABLE, uid=credential_uid(name), daten=new_daten, name=name, actor_user_uid=actor_user_uid, actor_ip=actor_ip
+    )
+    await refresh_credentials()
+    logger.warning("Zugangsdaten '%s' auf den vorherigen Wert zurückgesetzt (Benutzer %s)", name, actor_user_uid)
     return await credential_info(name)

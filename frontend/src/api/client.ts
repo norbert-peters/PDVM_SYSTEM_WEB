@@ -812,6 +812,10 @@ export interface CredentialInfo {
   user: string | null
   ssl: boolean
   updated_at: string | null
+  has_previous?: boolean
+  can_change?: boolean
+  can_rollback?: boolean
+  reason?: string
 }
 
 export const credentialsAPI = {
@@ -821,6 +825,10 @@ export const credentialsAPI = {
   },
   setPassword: async (name: string, password: string): Promise<CredentialInfo> => {
     const response = await api.put(`/credentials/${encodeURIComponent(name)}`, { password })
+    return response.data
+  },
+  rollback: async (name: string): Promise<CredentialInfo> => {
+    const response = await api.post(`/credentials/${encodeURIComponent(name)}/rollback`)
     return response.data
   },
 }

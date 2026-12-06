@@ -27,6 +27,11 @@ from app.core.pdvm_datenbank import PdvmDatabase
 SUPERADMIN_TABLES = {ar.RIGHTS_TABLE, ar.ROLES_TABLE, ar.DIMENSIONS_TABLE, ar.PROFILE_TEMPLATE_TABLE, ar.APPLICATIONS_TABLE}
 MANDANT_TABLE = "asy_mandanten"
 MANDANT_ACCESS_FIELDS = ("APPS", "START_MENU", "ACCESS_MODE")  # in asy_mandanten.CONFIG: nur superadmin
+# in asy_mandanten.MANDANT: nur superadmin (USER/CREDENTIAL darf der Admin im eigenen Mandanten, siehe _guard_mandant_connection)
+CONNECTION_FIELDS = (
+    "HOST", "PORT", "DATABASE", "SYSTEM_DB", "SYSTEM_DATABASE", "SYSTEM_HOST", "SYSTEM_PORT", "SYSTEM_USER", "SYSTEM_CREDENTIAL",
+    "PASSWORD",
+)
 WATCHED_TABLES = SUPERADMIN_TABLES | {ar.USER_RIGHTS_TABLE, ar.PROFILE_TABLE, "asy_benutzer", "sys_benutzer", MANDANT_TABLE}
 RESERVED_UIDS = {
     "00000000-0000-0000-0000-000000000000", "55555555-5555-5555-5555-555555555555", "66666666-6666-6666-6666-666666666666",
@@ -39,6 +44,10 @@ def is_watched(table_name: Any) -> bool:
 
 def _as_dict(value: Any) -> Dict[str, Any]:
     return value if isinstance(value, dict) else {}
+
+
+def _text(value: Any) -> str:
+    return str(value).strip() if value not in (None, "") else ""
 
 
 def _roles(daten: Any) -> Set[str]:
@@ -113,6 +122,7 @@ async def guard_write(*, table: str, uid: Any, new_daten: Dict[str, Any], old_da
         new_cfg = _as_dict(_as_dict(new_daten).get("CONFIG"))
         if any(old_cfg.get(f) != new_cfg.get(f) for f in MANDANT_ACCESS_FIELDS):
             raise AccessDeniedError("Anwendungsfreigabe, Startmenü und Zugriffsmodus eines Mandanten darf nur ein superadmin ändern")
+        await _guard_mandant_connection(uid_obj, new_daten, old_daten, gcs)
         return new_daten
     if table in SUPERADMIN_TABLES:
         raise AccessDeniedError("Rechte, Rollen, Anwendungen und Vorlagen darf nur ein superadmin ändern")
@@ -131,6 +141,45 @@ async def guard_write(*, table: str, uid: Any, new_daten: Dict[str, Any], old_da
         return new_daten
 
     return await _guard_user_rights(uid_obj, new_daten, old_daten, gcs, snapshot)
+
+
+async def _guard_mandant_connection(uid: uuid.UUID, new: Dict[str, Any], old: Optional[Dict[str, Any]], gcs: Any) -> None:
+    """Verbindungsfelder des Mandantensatzes fuer Nicht-Superadmins.
+
+    Server, Port, Datenbank und System-Datenbank aendert nur der superadmin (sonst koennte ein Admin seinen Mandanten auf eine
+    fremde Datenbank umbiegen). Der Admin darf im angemeldeten Mandanten `USER` und `CREDENTIAL` aendern, wenn der Zugang zu
+    seinem Mandanten gehoert und die Anmeldung an der Mandanten-Datenbank gelingt (Schutz vor dem Aussperren).
+    """
+    old_m, new_m = _as_dict(_as_dict(old).get("MANDANT")), _as_dict(_as_dict(new).get("MANDANT"))
+
+    def changed(field: str) -> bool:
+        return _text(old_m.get(field)) != _text(new_m.get(field))
+
+    if any(changed(f) for f in CONNECTION_FIELDS):
+        raise AccessDeniedError("Server, Port, Datenbank und System-Datenbank eines Mandanten darf nur ein superadmin ändern")
+    if not (changed("USER") or changed("CREDENTIAL")):
+        return
+    mandant = str(getattr(gcs, "mandant_guid", "") or "").strip().lower()
+    if str(uid).lower() != mandant:
+        raise AccessDeniedError("Die Datenbankverbindung darf nur im angemeldeten Mandanten geändert werden")
+    from app.core import credential_policy, credential_service, db_connection_check
+    from app.core.connection_manager import ConnectionManager
+
+    name = _text(new_m.get("CREDENTIAL"))
+    if changed("CREDENTIAL") and name:
+        decision = await credential_policy.decide_for(name, roles=set(access_service.roles_of(gcs)), mandant=mandant)
+        if not decision.can_change:
+            raise AccessDeniedError(decision.reason or "Dieser Zugang darf im Mandanten nicht verwendet werden")
+    if not _as_dict(_as_dict(new).get("ROOT")).get("DB_CREATED_AT"):
+        return
+    await credential_service.ensure_fresh()
+    try:
+        _, config = ConnectionManager.resolve_mandant_connections(new_m)
+    except ValueError as exc:
+        raise ValueError(f"Verbindungstest nicht möglich, es wurde nichts gespeichert: {exc}")
+    error = await db_connection_check.check_login(config)
+    if error:
+        raise ValueError(f"Verbindungstest fehlgeschlagen, es wurde nichts gespeichert: {error}")
 
 
 async def _guard_user_rights(uid: uuid.UUID, new: Dict[str, Any], old: Optional[Dict[str, Any]], gcs: Any, snapshot: Any) -> Dict[str, Any]:

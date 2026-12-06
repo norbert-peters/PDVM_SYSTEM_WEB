@@ -78,11 +78,26 @@ export function PdvmSecretInput(props: {
   }
 
   const fromEnv = info?.source === 'env'
+  const locked = fromEnv || info?.can_change === false
   const status = fromEnv
     ? 'Kommt aus der Konfiguration (nicht änderbar)'
-    : info?.exists
-      ? 'Passwort gesetzt'
-      : 'Noch kein Passwort gesetzt'
+    : info?.can_change === false
+      ? info.reason || 'Nur ein Superadmin darf diesen Zugang ändern'
+      : info?.exists
+        ? 'Passwort gesetzt'
+        : 'Noch kein Passwort gesetzt'
+
+  const rollback = async () => {
+    try {
+      setBusy(true)
+      setError(null)
+      setInfo(await credentialsAPI.rollback(name))
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <div style={{ display: 'grid', gap: 6, width: '100%' }}>
@@ -94,7 +109,7 @@ export function PdvmSecretInput(props: {
           autoComplete="off"
           value={nameDraft}
           placeholder="Name des Zugangs (leer = automatisch beim Speichern)"
-          disabled={disabled || busy}
+          disabled={disabled || busy || locked}
           onChange={(e) => setNameDraft(e.target.value)}
           onBlur={commitName}
           onKeyDown={(e) => {
@@ -113,7 +128,7 @@ export function PdvmSecretInput(props: {
           autoComplete="new-password"
           value={secret}
           placeholder={info?.exists ? 'Neues Passwort eingeben, um es zu ersetzen' : 'Passwort eingeben'}
-          disabled={disabled || busy || fromEnv}
+          disabled={disabled || busy || locked}
           onChange={(e) => setSecret(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
@@ -122,9 +137,14 @@ export function PdvmSecretInput(props: {
             }
           }}
         />
-        <button type="button" className="pdvm-pic__openBtn" disabled={disabled || busy || fromEnv || !secret} onClick={() => void save()}>
-          {busy ? 'Speichert…' : 'Speichern'}
+        <button type="button" className="pdvm-pic__openBtn" disabled={disabled || busy || locked || !secret} onClick={() => void save()}>
+          {busy ? 'Prüft & speichert…' : 'Speichern'}
         </button>
+        {info?.can_rollback ? (
+          <button type="button" className="pdvm-pic__openBtn" disabled={disabled || busy} onClick={() => void rollback()}>
+            Vorheriges Passwort
+          </button>
+        ) : null}
       </div>
       {error ? <div style={{ fontSize: 12, color: 'var(--color-error-text)' }}>{error}</div> : null}
     </div>
