@@ -97,6 +97,28 @@ def test_user_actions_only_reach_users_of_the_session_mandant(calls):
     assert len(calls) == 1
 
 
+def test_a_superadmin_cannot_be_locked_by_an_admin_or_outside_the_home_mandant(calls, monkeypatch):
+    home = str(uuid.uuid4())
+
+    class FakeSuperadmin:
+        def __init__(self, uid):
+            self.uid = uid
+
+        async def get_user(self):
+            return {"uid": self.uid, "daten": {"PERMISSIONS": {"ROLES": ["superadmin"]},
+                                                "MANDANTEN": {"LIST": [MANDANT, home], "HOME": home}}}
+
+    monkeypatch.setattr(svc, "PdvmCentralBenutzer", FakeSuperadmin)
+    for action in ("user.lock", "user.unlock", "user.password_reset"):
+        with pytest.raises(svc.ActionDenied):
+            run(action, _gcs("admin"))  # Mandanten-Admin: der Superadmin ist Mitglied des Mandanten, aber unsichtbar
+        with pytest.raises(svc.ActionDenied):
+            run(action, _gcs("superadmin"))  # angemeldet im Kundenmandanten, nicht im Heimat-Mandanten
+    assert not calls
+    run("user.lock", _gcs("superadmin", mandant=home))
+    assert len(calls) == 1
+
+
 def test_text_template_roles_follow_the_tables(calls):
     gcs_vorlagen, gcs_admin = _gcs("vorlagen"), _gcs("admin")
     states = asyncio.run(svc.action_states(gcs=gcs_admin, table=texts.SYSTEM_TABLE, uid=USER_UID, ids=["texttemplate.copy"]))

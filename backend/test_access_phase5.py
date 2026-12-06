@@ -96,9 +96,10 @@ def test_rights_records_are_limited_to_the_session_mandant_in_every_mode():
     for mode in ("off", "audit", "enforce"):
         g = gcs_with(snapshot("admin", mode=mode))
         cond = data.mandant_condition(g, "asy_rechte")
-        assert MANDANT in cond and "'::jsonb" in cond
+        assert MANDANT in cond and "'::jsonb" in cond and "AND NOT EXISTS" in cond and "HOME" not in cond  # Superadmin-Saetze nie sichtbar
         assert asyncio.run(data.list_condition(g, "asy_rechte")) == cond  # Datenbereich kommt nur in enforce dazu, ist hier aber leer
-    assert data.mandant_condition(gcs_with(snapshot(system=["superadmin"])), "asy_rechte") == ""
+    sup = data.mandant_condition(gcs_with(snapshot(system=["superadmin"])), "asy_rechte")
+    assert sup.startswith("NOT EXISTS") and "HOME" in sup and "@>" not in sup  # nur Heimat-Mandant, kein Mandantenfilter
     assert data.mandant_condition(gcs_with(snapshot("admin")), "tst_persondaten") == ""
     assert data.mandant_condition(None, "asy_rechte") == ""
     foreign = gcs_with(snapshot("admin"), mandant="kein-guid")

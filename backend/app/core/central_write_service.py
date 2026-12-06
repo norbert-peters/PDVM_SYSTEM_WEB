@@ -166,6 +166,7 @@ async def update_record_central(
     if gcs is not None and _user_access().is_user_table(table_name):
         old_row = await db.get_by_uid(uid_obj)
         _user_access().guard_user_update(gcs, uid_obj, (old_row or {}).get("daten"), daten)
+        daten = _user_access().complete_home(gcs, daten)
     if gcs is not None and _access_guard().is_watched(table_name):
         old_row = await db.get_by_uid(uid_obj)
         daten = await _access_guard().guard_write(

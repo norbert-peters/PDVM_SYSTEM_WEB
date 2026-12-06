@@ -61,11 +61,53 @@ def test_visibility_superadmin_admin_of_the_mandant_and_self_only():
 
 
 def test_user_list_condition_is_limited_to_the_session_mandant():
-    assert ua.user_list_condition(gcs("superadmin")) == ""
     condition = ua.user_list_condition(gcs("admin"))
-    assert MANDANT in condition and condition.startswith("daten @> '") and condition.endswith("'::jsonb")
+    assert MANDANT in condition and condition.startswith("daten @> '") and "'::jsonb AND NOT (" in condition  # Superadmins nie
     with pytest.raises(AccessDeniedError):
         ua.user_list_condition(gcs("admin", mandant="kein-uuid' OR 1=1 --"))
+
+
+def test_superadmins_are_only_visible_to_superadmins_in_their_home_mandant():
+    super_user = user(roles=("superadmin",), mandants=(MANDANT, OTHER))
+    super_user["MANDANTEN"]["HOME"] = OTHER
+    assert not ua.can_see_user(gcs("admin"), TARGET, super_user)  # Mandanten-Admin nie, auch wenn der Mandant in der Liste steht
+    assert not ua.can_see_user(gcs("superadmin"), TARGET, super_user)  # angemeldet in einem anderen Mandanten als dem Heimat-Mandanten
+    assert ua.can_see_user(gcs("superadmin", mandant=OTHER), TARGET, super_user)
+    assert ua.can_see_user(gcs("superadmin", user=TARGET), TARGET, super_user)  # der eigene Satz
+    assert ua.can_see_user(gcs("superadmin"), TARGET, user())  # normale Benutzer sieht der Superadmin ueberall
+    no_home = user(roles=("superadmin",))
+    assert not ua.can_see_user(gcs("superadmin"), TARGET, no_home)  # ohne Heimat-Mandant nirgends fuer andere sichtbar
+
+
+def test_superadmin_list_condition_hides_foreign_superadmins_but_keeps_the_own_record_and_the_home_mandant():
+    condition = ua.user_list_condition(gcs("superadmin"))
+    assert "NOT (" in condition and ME in condition and f"= '{MANDANT}'" in condition and "HOME" in condition
+
+
+def test_nobody_manages_a_superadmin_outside_the_home_mandant():
+    super_user = user(roles=("superadmin",))
+    super_user["MANDANTEN"]["HOME"] = OTHER
+    locked = copy.deepcopy(super_user)
+    locked["SECURITY"]["ACCOUNT_LOCKED"] = True
+    for who in (gcs("admin"), gcs("superadmin")):
+        with pytest.raises(AccessDeniedError):
+            ua.guard_user_update(who, TARGET, super_user, locked)
+        with pytest.raises(AccessDeniedError):
+            ua.guard_user_delete(who, TARGET, super_user)
+    ua.guard_user_update(gcs("superadmin", mandant=OTHER), TARGET, super_user, locked)
+    ua.guard_user_delete(gcs("superadmin", mandant=OTHER), TARGET, super_user)
+
+
+def test_a_new_or_appointed_superadmin_gets_the_session_mandant_as_home_mandant():
+    created = ua.prepare_new_user(gcs("superadmin"), user(roles=("superadmin",), mandants=()))
+    assert created["MANDANTEN"]["HOME"] == MANDANT
+    plain = ua.prepare_new_user(gcs("superadmin"), user(mandants=()))
+    assert "HOME" not in plain["MANDANTEN"]
+    assert ua.complete_home(gcs("superadmin", mandant=OTHER), user(roles=("superadmin",)))["MANDANTEN"]["HOME"] == OTHER
+    kept = user(roles=("superadmin",))
+    kept["MANDANTEN"]["HOME"] = MANDANT
+    assert ua.complete_home(gcs("superadmin", mandant=OTHER), kept)["MANDANTEN"]["HOME"] == MANDANT
+    assert "HOME" not in ua.complete_home(gcs("admin"), user(roles=("superadmin",)))["MANDANTEN"]
 
 
 # --- Aendern --------------------------------------------------------------------------------------------------------------
@@ -238,4 +280,4 @@ def test_view_user_list_is_empty_for_normal_users_and_limited_to_the_mandant_for
     assert MANDANT in seen[0] and seen[0].startswith("(historisch = 0) AND daten @>")
     seen.clear()
     asyncio.run(view_service.load_view_base_rows(gcs("superadmin"), "asy_benutzer", limit=10, include_historisch=False))
-    assert seen == ["historisch = 0"]
+    assert seen[0].startswith("(historisch = 0) AND (NOT (") and "HOME" in seen[0]  # fremde Superadmins nur im Heimat-Mandanten

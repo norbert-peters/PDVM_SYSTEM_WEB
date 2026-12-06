@@ -18,7 +18,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable, Dict, FrozenSet, Iterable, List, Optional
 
-from app.core import access_service
+from app.core import access_service, user_access
 from app.core import text_template_service as texts
 from app.core import mandant_delete_service
 from app.core.mandant_setup_service import MANDANT_TABLE, grant_mandant_access, mandant_setup_state, setup_mandant_database
@@ -164,17 +164,14 @@ def _clean_params(action: Action, raw: Any) -> Dict[str, str]:
 
 
 async def _require_user_of_session_mandant(ctx: ActionContext) -> None:
-    """Benutzer-Aktionen wirken nur auf Benutzer, die dem Mandanten der Sitzung zugeordnet sind (superadmin: alle)."""
-    if "superadmin" in session_roles(ctx.gcs):
-        return
+    """Benutzer-Aktionen wirken nur auf Benutzer, die die Sitzung sehen darf (`user_access.can_see_user`): Benutzer des
+    Mandanten der Sitzung; Superadmins nur fuer Superadmins im Heimat-Mandanten (superadmin sieht sonst alle)."""
     user = await PdvmCentralBenutzer(uuid.UUID(ctx.uid)).get_user()
     if not user:
         raise ActionError("Benutzer nicht gefunden")
     daten = user.get("daten") if isinstance(user.get("daten"), dict) else {}
-    mandanten = daten.get("MANDANTEN") if isinstance(daten.get("MANDANTEN"), dict) else {}
-    assigned = {str(m).strip().lower() for m in (mandanten.get("LIST") or []) if m}
-    if str(getattr(ctx.gcs, "mandant_guid", "") or "").strip().lower() not in assigned:
-        raise ActionDenied("Der Benutzer gehört nicht zum aktuellen Mandanten")
+    if not user_access.can_see_user(ctx.gcs, ctx.uid, daten):
+        raise ActionDenied("Keine Berechtigung für diesen Benutzer")
 
 
 def _actor(ctx: ActionContext) -> Dict[str, Any]:

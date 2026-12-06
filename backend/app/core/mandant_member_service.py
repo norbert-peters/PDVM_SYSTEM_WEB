@@ -45,6 +45,8 @@ async def list_members(gcs: Any) -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     for user in users:
         uid = str(user["uid"])
+        if not user_access.can_see_user(gcs, uid, user.get("daten")):
+            continue
         row = await PdvmDatabase(ar.USER_RIGHTS_TABLE).get_by_uid(uuid.UUID(ar.user_rights_uid(uid, mandant)))
         access = _as_dict(_as_dict((row or {}).get("daten")).get("ACCESS"))
         out.append({
@@ -116,8 +118,8 @@ async def add_user_by_email(gcs: Any, email: str) -> Dict[str, Any]:
     if not manager.validate_email(normalized):
         raise ValueError("Ungültige E-Mail-Adresse")
     user = await manager.get_user_by_email(normalized)
-    if not user:
-        return {"status": "not_found"}
+    if not user or user_access.is_superadmin_user(user.get("daten")):
+        return {"status": "not_found"}  # Superadmins lassen sich nicht ueber den Mandanten hinzufuegen (keine Aufzaehlung)
     uid = str(user["uid"])
     added = await grant_mandant_access(user_uid=uid, mandant_id=mandant, actor_ip=getattr(gcs, "actor_ip", None))
     rights_uid = uuid.UUID(ar.user_rights_uid(uid, mandant))

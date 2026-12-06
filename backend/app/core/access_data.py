@@ -108,18 +108,41 @@ def condition(snap: access_service.AccessSnapshot, table: Any, level: str, stich
     return "(" + " OR ".join(ors) + ")"
 
 
+def _hidden_superadmin_rows(gcs: Any, unrestricted: bool) -> str:
+    """Rechtesaetze von Superadmins: fuer Mandanten-Admins nie, fuer Superadmins nur im Heimat-Mandanten des Betroffenen
+    (eigener Satz immer sichtbar). Ergebnis ist die Bedingung fuer *verborgene* Saetze."""
+    try:
+        me = str(uuid.UUID(str(getattr(gcs, "user_guid", ""))))
+    except (ValueError, AttributeError):
+        me = "00000000-0000-0000-0000-000000000000"
+    exceptions = f" AND b.uid <> '{me}'::uuid"
+    if unrestricted:
+        try:
+            home = str(uuid.UUID(str(getattr(gcs, "mandant_guid", ""))))
+        except (ValueError, AttributeError):
+            home = ""
+        exceptions += f" AND lower(COALESCE(b.daten #>> '{{MANDANTEN,HOME}}', '')) <> '{home}'"
+    return (
+        "EXISTS (SELECT 1 FROM asy_benutzer b WHERE b.uid::text = asy_rechte.daten #>> '{ROOT,USER}' "
+        "AND COALESCE(b.daten #>> '{PERMISSIONS,ROLES}', '') ILIKE '%superadmin%'" + exceptions + ")"
+    )
+
+
 def mandant_condition(gcs: Any, table: Any) -> str:
-    """Harte Regel (unabhaengig vom Modus): `asy_rechte` liegt in der Auth-DB, ein `admin` sieht nur die Saetze seines Mandanten."""
+    """Harte Regel (unabhaengig vom Modus): `asy_rechte` liegt in der Auth-DB, ein `admin` sieht nur die Saetze seines Mandanten;
+    Rechtesaetze von Superadmins sieht ein Mandanten-Admin nie (Superadmin nur im Heimat-Mandanten, siehe `user_access`)."""
     if gcs is None or str(table or "").strip().lower() != ar.USER_RIGHTS_TABLE:
         return ""
     snap = access_service.peek(gcs)
-    if snap is not None and snap.unrestricted:
-        return ""
+    unrestricted = snap is not None and snap.unrestricted
+    visible = f"NOT {_hidden_superadmin_rows(gcs, unrestricted)}"
+    if unrestricted:
+        return visible
     try:
         mandant = str(uuid.UUID(str(getattr(gcs, "mandant_guid", ""))))
     except (ValueError, AttributeError):
         return "FALSE"
-    return "daten @> '" + json.dumps({"ROOT": {"MANDANT": mandant}}) + "'::jsonb"
+    return "daten @> '" + json.dumps({"ROOT": {"MANDANT": mandant}}) + f"'::jsonb AND {visible}"
 
 
 def _join(*parts: str) -> str:
