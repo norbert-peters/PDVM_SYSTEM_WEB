@@ -22,12 +22,23 @@ export function PdvmSecretInput(props: {
   id?: string
   name: string
   namePrefix?: string
+  nameEditable?: boolean
   disabled?: boolean
   onNameChange: (name: string) => void
 }) {
-  const { name, namePrefix = 'cred', disabled, onNameChange } = props
+  const { name, namePrefix = 'cred', nameEditable, disabled, onNameChange } = props
   const [info, setInfo] = useState<CredentialInfo | null>(null)
   const [secret, setSecret] = useState('')
+  const [nameDraft, setNameDraft] = useState(name)
+
+  useEffect(() => {
+    setNameDraft(name)
+  }, [name])
+
+  const commitName = () => {
+    const next = nameDraft.trim()
+    if (next !== name) onNameChange(next)
+  }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -76,6 +87,24 @@ export function PdvmSecretInput(props: {
   return (
     <div style={{ display: 'grid', gap: 6, width: '100%' }}>
       <div style={{ fontSize: 12, opacity: 0.8 }}>{status}</div>
+      {nameEditable ? (
+        <input
+          className="pdvm-pic__input"
+          type="text"
+          autoComplete="off"
+          value={nameDraft}
+          placeholder="Name des Zugangs (leer = automatisch beim Speichern)"
+          disabled={disabled || busy}
+          onChange={(e) => setNameDraft(e.target.value)}
+          onBlur={commitName}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              commitName()
+            }
+          }}
+        />
+      ) : null}
       <div style={{ display: 'flex', gap: 8 }}>
         <input
           id={props.id}

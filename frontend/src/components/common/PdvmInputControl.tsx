@@ -1457,6 +1457,7 @@ export function PdvmInputControl(props: {
             id={props.id}
             name={stringValue}
             namePrefix={String(asObject(props.resolvedConfigs?.password).name_prefix || '').trim() || undefined}
+            nameEditable={asObject(props.resolvedConfigs?.password).name_editable === true}
             disabled={disabled}
             onNameChange={props.onChange}
           />
