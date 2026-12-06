@@ -102,9 +102,14 @@ def flow(monkeypatch, tmp_path):
         steps.append("users")
         return 2
 
+    async def rights(mandant_id):
+        steps.append("rights")
+        return 1
+
     async def mark(rec, **kwargs):
         steps.append("mark")
 
+    monkeypatch.setattr(mds, "_remove_rights", rights)
     monkeypatch.setattr(mds, "_load", load)
     monkeypatch.setattr(mds.ConnectionManager, "get_mandant_config", staticmethod(get_config))
     monkeypatch.setattr(mds, "_shared_with_other_mandant", shared)
@@ -125,8 +130,9 @@ def delete(**overrides):
 
 def test_backup_comes_first_then_drop_then_users_then_marker(flow, tmp_path):
     out = delete()
-    assert flow.steps == ["backup", "drop", "users", "mark"]
-    assert out["database_dropped"] and out["users_updated"] == 2 and out["backup_file"].endswith(".dump")
+    assert flow.steps == ["backup", "drop", "users", "rights", "mark"]
+    assert out["database_dropped"] and out["users_updated"] == 2 and out["rights_removed"] == 1
+    assert out["backup_file"].endswith(".dump")
     assert list(tmp_path.glob("*.dump")) and list(tmp_path.glob("*.mandant.json"))
 
 
@@ -140,7 +146,7 @@ def test_failed_backup_deletes_nothing(flow, tmp_path):
 def test_missing_database_skips_backup_and_drop_so_an_interrupted_deletion_can_be_repeated(flow):
     flow.state["exists"] = False
     out = delete()
-    assert flow.steps == ["users", "mark"] and out["backup_file"] is None and not out["database_dropped"]
+    assert flow.steps == ["users", "rights", "mark"] and out["backup_file"] is None and not out["database_dropped"]
 
 
 @pytest.mark.parametrize(

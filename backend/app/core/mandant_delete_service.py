@@ -213,6 +213,18 @@ async def _remove_from_users(mandant_id: str, *, actor_uid: Any, actor_ip: Optio
     return changed
 
 
+async def _remove_rights(mandant_id: str) -> int:
+    """Rechtesaetze (`asy_rechte`, Benutzer x Mandant) des geloeschten Mandanten entfernen (Berechtigungskonzept); liefert die Anzahl."""
+    from app.core.central_write_service import delete_record_central
+
+    where = "daten @> '" + json.dumps({"ROOT": {"MANDANT": str(uuid.UUID(str(mandant_id)))}}) + "'::jsonb"
+    removed = 0
+    for row in await PdvmDatabase("asy_rechte").get_all(where=where):
+        if await delete_record_central(table_name="asy_rechte", uid=row["uid"], gcs=None, soft_delete=False):
+            removed += 1
+    return removed
+
+
 async def _mark_deleted(record: Dict[str, Any], *, actor_uid: Any, actor_ip: Optional[str]) -> None:
     """`gilt_bis` auf `created_at` setzen (ueber ROOT.SELF_GILT_BIS, Regel 1.23) und das Ergebnis pruefen."""
     from app.core.central_write_service import update_record_central
@@ -274,6 +286,7 @@ async def delete_mandant(
 
     # 3. und 4.: Zuordnungen entfernen, Satz als geloescht markieren
     result["users_updated"] = await _remove_from_users(mandant_uid, actor_uid=actor_uid, actor_ip=actor_ip)
+    result["rights_removed"] = await _remove_rights(mandant_uid)
     await _mark_deleted(record, actor_uid=actor_uid, actor_ip=actor_ip)
     logger.warning("Mandant %s (%s) gelöscht: %s", mandant_uid, name, {k: v for k, v in result.items() if k != "name"})
     return result
