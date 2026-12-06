@@ -1,6 +1,6 @@
 # PDVM Hilfe und Tooltips V1
 
-Status: Spezifikation mit Umsetzungsplan (Entscheidungen des Betreibers vom 2026-12-06 eingearbeitet); **Phase 0 umgesetzt (2026-12-06)**, Phase 1 bis 7 offen
+Status: Spezifikation mit Umsetzungsplan (Entscheidungen des Betreibers vom 2026-12-06 eingearbeitet); **Phase 0 und Phase 1 umgesetzt (2026-12-06)**, Phase 2 bis 7 offen
 Datum: 2026-12-06
 Bezug: `ARCHITECTURE_RULES.md` (Regeln 1.1, 1.7a, 1.10, 1.12, 1.16 bis 1.20, 1.23, 1.26, 2.15, 2.16), `PDVM_ICONS_SPEC_V1.md`, `PDVM_TEXTVORLAGEN_SPEC_V1.md`, `PDVM_BERECHTIGUNGEN_KONZEPT_V1.md`, `PDVM_TABELLENTYPEN_UND_I18N_STRUKTUR_SPEC_V1.md`
 
@@ -270,11 +270,14 @@ Jede Phase endet mit Tests, Doku und (bei Datenänderungen) Backup, Dry-Run, `--
 - Datenbereinigung `EN-EN` → `EN-US` (`migrate_help_tables_v1.py`, auch in den Basissätzen von `sys_tooltipdaten`).
 - **Abnahme:** Tabellen in allen Mandanten-DBs vorhanden, Rollen im Katalog, `test_help_phase0.py` und die übrigen Tests grün.
 
-### Phase 1: Backend-Kern
-- `help_service`: Block-Validierung, Auflösung (replace/append, Sprach- und Entwurfsregeln), Sichtbarkeit je Ziel, Cache mit Epoche.
-- Gateway-Anbindung (`guard_write`, `after_write`, `guard_delete`), Freigabe und `DRAFT`-Logik.
-- API: Lesen, Bearbeiten-Daten, Speichern, Freigeben, Zurücksetzen.
-- **Abnahme:** Tests für Auflösung, Rollen, Sichtbarkeit, Freigabe, Validierung; Messung der Auflösung.
+### Phase 1: Backend-Kern (umgesetzt 2026-12-06)
+- `help_blocks` (Block- und Linkprüfung), `help_records` (UID-Schema, Schreibregeln, Zusammensetzen), `help_visibility` (Ziele und Sichtbarkeit), `help_service` (Cache, Auflösen, Pflegen, Gateway-Guards) und Router `api/help.py`.
+- Gateway-Anbindung: `central_write_service` ruft `guard_write`/`guard_delete` für die vier Tabellen; `PdvmDatabase` leert den Cache nach jedem Schreibzugriff.
+- Freigabe: Ein Satz je Ziel mit freigegebener Fassung und `DRAFT` je Sprache; die Freigabe ist die einzige Möglichkeit, die freigegebene Fassung zu ändern, die Freigabefelder setzt der Server. **Abweichung von Abschnitt 4.2:** Tooltip-Sätze nutzen dieselbe Entwurfsmechanik; „Speichern und freigeben“ ist ein Aufruf (`approve: true`), der zwei Schreibzugriffe ausführt.
+- API-Stand: Lesen, Pflegedaten, Entwurf speichern, Freigeben, Zurücksetzen, Tooltips (Speichern und gebündelt lesen). Noch nicht: Bilder (Phase 3), Inhaltsverzeichnis, Suche (Phase 6) und `coverage` (Phase 5).
+- Sichtbarkeit von Menüeinträgen: `roles`, `open_app_menu` und im Modus `enforce` `right` des Eintrags (ohne Prüfung der übergeordneten Zweige; die Menü-Endpunkte liefern ohnehin nur sichtbare Einträge).
+- **Messung** (Entwicklungsdatenbank, System- und Mandanten-DB lokal): Auflösung kalt etwa 2 ms, warm unter 0,5 ms (Ziel 20 ms warm).
+- **Abnahme:** `test_help_phase1.py` (Auflösung, Rollen, Sichtbarkeit, Freigabe, Validierung, Cache, API) grün; Ablauf Entwurf → Freigabe → Mandanten-Ergänzung → Zurücksetzen gegen die echten Datenbanken geprüft.
 
 ### Phase 2: Anzeige
 - `PdvmHelpRenderer`, `help.css`, `PdvmHelpModal` (Anzeige), `PdvmHelpButton` im Eingabefeld und in den Kopfzeilen von Dialog, View, Frame, Anwendung; Ziel-Angaben in den Laufzeitantworten; Taste F1.
