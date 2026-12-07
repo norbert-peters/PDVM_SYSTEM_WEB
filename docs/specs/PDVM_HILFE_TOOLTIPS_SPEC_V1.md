@@ -39,8 +39,9 @@ Ziele der Hilfe (`TARGET_TYPE`):
 | Typ | `TARGET_UID` | Beispiel |
 |---|---|---|
 | `control` | UID in `sys_control_dict` | Hilfe zu einem Eingabefeld (gilt in jedem Frame, in dem das Control vorkommt) |
-| `frame` | UID in `sys_framedaten` | Hilfe zu einer Maske |
-| `view` | UID in `sys_viewdaten` | Hilfe zu einer Liste |
+| `frame` | UID in `sys_framedaten` | Hilfe zu einer Maske (und zum Dialog-Reiter, der sie enthält) |
+| `frame_tab` | `<Frame-UID>:<Reiternummer>` (1 bis 99) | Hilfe zu einem Reiter innerhalb einer Maske; Sichtbarkeit wie `frame`; nicht per `help:`-Link ansprechbar |
+| `view` | UID in `sys_viewdaten` | Hilfe zu einer Liste (und zum Dialog-Reiter, der sie enthält) |
 | `dialog` | UID in `sys_dialogdaten` | Hilfe zu einem Dialog |
 | `app` | UID des Katalogsatzes in `sys_anwendungen` | Hilfe zu einer Anwendung |
 | `menu` | UID in `sys_menudaten` | Hilfe zu einem Menü |
@@ -283,6 +284,7 @@ Jede Phase endet mit Tests, Doku und (bei Datenänderungen) Backup, Dry-Run, `--
 - `components/help/`: `helpInline` (Inline-Auszeichnung ohne HTML, Links nur `https://` und `help:<Typ>/<UID>`), `PdvmHelpRenderer` + `help.css` (nur Theme-Variablen; Bilder noch Platzhalter mit Alternativtext bis Phase 3), `PdvmHelpModal` (TanStack-Query-Abruf `GET /api/help/{Typ}/{UID}`, Zustände laden/Fehler/„Noch keine Hilfe vorhanden“, Hinweis bei Rückfall auf Deutsch, Entwurfskennzeichen, interne Links mit „Zurück“, Esc) und `PdvmHelpButton`.
 - `PdvmInputControl`: Prop `helpTarget`; „?“ und **F1** im fokussierten Feld öffnen die Hilfe, die aktuelle Validierungsmeldung erscheint oberhalb; mit Ziel entfällt der Tooltip am Feld; ohne Ziel bleibt das bisherige Hilfefenster (Login-Frames ohne Sitzung: `PdvmFrameForm dbHelp={false}`).
 - Ziele: Control je Feld in Frame-Formularen und Dialog-Feldern (aufgelöste Control-UID), Dialog und Frame (aktiver Reiter) im Dialogkopf, View im View-Kopf, Anwendung im Anwendungskopf (`GET /api/access/me` liefert `app_uids`).
+- **Hierarchie in der Oberfläche (Nachtrag 2026-12-07):** „?“ je Ebene an festen Orten: Anwendung (Anwendungskopf) → Dialog (Dialogkopf) → **Dialog-Reiter** (rechtes Ende der Dialog-Reiterleiste; Ziel `view` bzw. `frame` des aktiven Reiters, ohne Modul-GUID kein Knopf) → **Frame-Reiter** (rechtes Ende der Reiterleiste im Frame, Ziel `frame_tab`; nur wenn der Frame mehr als einen Reiter hat) → Feld. Der „?“-Knopf im View-Kopf erscheint nur noch bei allein stehender View, nicht eingebettet im Dialog; der Frame-Knopf neben dem Dialogknopf entfällt.
 - Menüs und Aktionen (Tooltips) folgen in Phase 4; der Dialog-Kopf-Knopf für Frames erscheint nur im Reiter mit Frame-Modul.
 - **Abnahme:** `tsc --noEmit` und Theme-Wächter grün; Sichtprüfung im Browser (Hell/Dunkel, Tastatur) durch den Betreiber.
 

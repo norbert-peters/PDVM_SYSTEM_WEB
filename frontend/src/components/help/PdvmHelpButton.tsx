@@ -4,16 +4,17 @@ import { uiText } from '../../i18n/uiTexts'
 import { PdvmHelpModal, type HelpTarget } from './PdvmHelpModal'
 import './help.css'
 
-export function PdvmHelpButton(props: { target: HelpTarget | null | undefined; name?: string; className?: string }) {
+export function PdvmHelpButton(props: { target: HelpTarget | null | undefined; name?: string; className?: string; title?: string }) {
   const [open, setOpen] = useState(false)
   if (!props.target?.uid) return null
+  const title = props.title || uiText('help.button')
   return (
     <>
       <button
         type="button"
         className={`pdvm-help-btn${props.className ? ` ${props.className}` : ''}`}
-        title={uiText('help.button')}
-        aria-label={uiText('help.button')}
+        title={title}
+        aria-label={title}
         onClick={() => setOpen(true)}
       >
         ?

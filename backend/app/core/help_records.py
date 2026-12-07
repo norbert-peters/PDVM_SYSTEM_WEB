@@ -53,9 +53,25 @@ def is_help_table(table: Any) -> bool:
     return str(table or "").strip().lower() in help_policy.all_tables()
 
 
+def split_frame_tab(target_uid: Any) -> Tuple[str, int]:
+    """Ziel eines Frame-Reiters: `<Frame-UID>:<Reiternummer>` (1 bis 99) → (Frame-UID, Nummer)."""
+    frame_uid, sep, number = str(target_uid).strip().lower().partition(":")
+    try:
+        frame_uid = str(uuid.UUID(frame_uid))
+        index = int(number)
+    except (ValueError, AttributeError, TypeError):
+        raise HelpValidationError("Ziel-UID ungültig (erwartet <Frame-UID>:<Reiternummer>)")
+    if not sep or not 1 <= index <= 99 or number != str(index):
+        raise HelpValidationError("Ziel-UID ungültig (erwartet <Frame-UID>:<Reiternummer>)")
+    return frame_uid, index
+
+
 def target_uuid(target_type: str, target_uid: Any) -> uuid.UUID:
-    """UID des Satzes zu einem Ziel; Ziel-UID muss eine UUID sein."""
+    """UID des Satzes zu einem Ziel; Ziel-UID muss eine UUID sein (Frame-Reiter: `<Frame-UID>:<Reiternummer>`)."""
     kind_of_type(target_type)
+    if target_type == "frame_tab":
+        frame_uid, index = split_frame_tab(target_uid)
+        return uuid.uuid5(NS_HILFE, f"{target_type}:{frame_uid}:{index}")
     try:
         target = str(uuid.UUID(str(target_uid))).lower()
     except (ValueError, AttributeError, TypeError):

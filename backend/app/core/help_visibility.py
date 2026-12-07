@@ -9,6 +9,7 @@ mit Stufe `w`, `superadmin`) sieht alle Ziele. Ohne Treffer antwortet die API wi
 | `menu`                    | gehört das Menü zu Anwendungen des Katalogs, muss eine davon verfügbar sein                       |
 | `menu_item`               | `roles`, `open_app_menu` und (im Modus `enforce`) `right` des Eintrags; Menü über `CONTEXT_UID`  |
 | `dialog`/`view`/`frame`   | Leserecht auf die Tabelle des Ziels (nur im Modus `enforce`; sonst sichtbar)                     |
+| `frame_tab`               | wie `frame` (Ziel-UID `<Frame-UID>:<Reiternummer>`)                                             |
 | `control`/`action`        | Leserecht auf `CONTROL.TABLE` (wie oben)                                                         |
 | `chapter`                 | sichtbar, außer das Kapitel trägt `ROOT.APP` (dann wie `app`)                                    |
 """
@@ -18,6 +19,7 @@ import uuid
 from typing import Any, Dict, Optional, Tuple
 
 from app.core import access_service
+from app.core.help_records import split_frame_tab
 from app.core.pdvm_datenbank import PdvmDatabase
 
 SOURCE_TABLES = {
@@ -61,6 +63,8 @@ async def target_exists(gcs: Any, target_type: str, uid: str) -> bool:
     """Gibt es das Ziel? Kapitel und Menüeinträge sind frei bzw. nur über ihr Menü prüfbar und gelten hier als vorhanden."""
     if target_type in ("chapter", "menu_item"):
         return True
+    if target_type == "frame_tab":
+        target_type, uid = "frame", split_frame_tab(uid)[0]
     data = await _source(gcs, target_type, uid)
     if data is None:
         return False
@@ -134,6 +138,8 @@ async def can_see(
         item = _as_dict(_as_dict(_as_dict(menu).get("MENU")).get(uid)) if menu else {}
         roles = set(access_service.roles_of(gcs))
         return bool(item) and _menu_item_visible(snap, roles, item)
+    if target_type == "frame_tab":
+        target_type, uid = "frame", split_frame_tab(uid)[0]
 
     data = await _source(gcs, target_type, uid, memo)
     if data is None:

@@ -34,7 +34,7 @@ def test_help_policy_defines_the_block_types_limits_and_images():
     assert re.match(help_policy.limit("block_id_pattern"), "b1") and not re.match(help_policy.limit("block_id_pattern"), "B 1")
     assert help_policy.limit("max_tooltip_chars") == 200 and help_policy.limit("max_blocks") == 200
     assert policy["images"]["formats"] == ["png", "svg"] and policy["images"]["png_max_bytes"] > 64 * 1024  # groesser als bei Icons
-    assert set(policy["target_types"]["help"]) == {"control", "frame", "view", "dialog", "app", "menu", "chapter"}
+    assert set(policy["target_types"]["help"]) == {"control", "frame", "frame_tab", "view", "dialog", "app", "menu", "chapter"}
     assert set(policy["target_types"]["tooltip"]) == {"menu_item", "action"}
 
 

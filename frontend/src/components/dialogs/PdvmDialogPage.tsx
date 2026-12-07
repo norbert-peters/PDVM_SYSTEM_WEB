@@ -38,6 +38,7 @@ import { PdvmDialogModal, type PdvmDialogModalField } from '../common/PdvmDialog
 import { PdvmDialogInfoModal, type PdvmDialogInfoItem, type PdvmDialogInfoTab } from './PdvmDialogInfoModal'
 import { PdvmInputControl, type PdvmDropdownOption, type PdvmElementDefinition, type PdvmElementField } from '../common/PdvmInputControl'
 import { PdvmHelpButton } from '../help/PdvmHelpButton'
+import { uiText } from '../../i18n/uiTexts'
 import type { HelpTarget } from '../help/PdvmHelpModal'
 import { PdvmTabLabel } from '../common/PdvmTabLabel'
 import { useAuth } from '../../hooks/useAuth'
@@ -1561,6 +1562,17 @@ export default function PdvmDialogPage() {
   const activeModuleType = String(activeModule?.module || '').trim().toLowerCase()
   const activeModuleGuid = String(activeModule?.guid || '').trim()
   const isEditLikeModule = activeModuleType === 'edit' || activeModuleType === 'show' || activeModuleType === 'acti'
+  // Hilfe zum aktiven Dialog-Reiter: View bzw. Frame des Moduls (Regel 1.27); Reiter ohne Modul-GUID haben keine
+  const dialogTabHelpTarget: HelpTarget | null = isUuidString(activeModuleGuid)
+    ? activeModuleType === 'view'
+      ? { type: 'view', uid: activeModuleGuid.toLowerCase() }
+      : isEditLikeModule
+        ? { type: 'frame', uid: activeModuleGuid.toLowerCase() }
+        : null
+    : null
+  // Hilfe zu einem Reiter im Frame: Frame-UID und Reiternummer
+  const frameTabHelpTarget = (tabIndex: number): HelpTarget | null =>
+    isEditLikeModule && isUuidString(activeModuleGuid) ? { type: 'frame_tab', uid: `${activeModuleGuid.toLowerCase()}:${tabIndex}` } : null
   const activeModuleFrameQuery = useQuery<FrameDefinitionResponse>({
     queryKey: ['dialog', 'module-frame', dialogGuid, activeTab, activeModuleGuid],
     queryFn: () => dialogsAPI.getFrameDefinition(activeModuleGuid),
@@ -5203,9 +5215,6 @@ export default function PdvmDialogPage() {
                 target={isUuidString(dialogGuid) ? { type: 'dialog', uid: String(dialogGuid).toLowerCase() } : null}
                 name={title}
               />
-              {isEditLikeModule && isUuidString(activeModuleGuid) ? (
-                <PdvmHelpButton target={{ type: 'frame', uid: activeModuleGuid.toLowerCase() }} name={String(activeModule?.head || title)} />
-              ) : null}
             </div>
             {selectedRecordSubtitle ? (
               <div style={{ fontSize: 14, fontWeight: 700, fontStyle: 'italic', opacity: 0.9 }}>{selectedRecordSubtitle}</div>
@@ -5449,6 +5458,11 @@ export default function PdvmDialogPage() {
           </div>
 
           <div className="pdvm-tabs__actions">
+            <PdvmHelpButton
+              target={dialogTabHelpTarget}
+              name={String(activeModule?.head || '')}
+              title={uiText('help.tab').replace('{name}', String(activeModule?.head || ''))}
+            />
             <div className="pdvm-tabs__meta">Tabs (config): {tabs}</div>
           </div>
         </div>
@@ -5711,6 +5725,13 @@ export default function PdvmDialogPage() {
                                 <PdvmTabLabel head={t.head} icon={t.icon} iconColor={t.iconColor} />
                               </button>
                             ))}
+                          </div>
+                          <div className="pdvm-tabs__actions">
+                            <PdvmHelpButton
+                              target={frameTabHelpTarget(picActiveTab)}
+                              name={String(effectivePicTabs.items.find((t) => t.index === picActiveTab)?.head || '')}
+                              title={uiText('help.tab').replace('{name}', String(effectivePicTabs.items.find((t) => t.index === picActiveTab)?.head || ''))}
+                            />
                           </div>
                         </div>
                       </div>
@@ -6186,6 +6207,13 @@ export default function PdvmDialogPage() {
                                       <PdvmTabLabel head={t.head} icon={t.icon} iconColor={t.iconColor} />
                                     </button>
                                   ))}
+                                </div>
+                                <div className="pdvm-tabs__actions">
+                                  <PdvmHelpButton
+                                    target={frameTabHelpTarget(picActiveTab)}
+                                    name={String(effectivePicTabs.items.find((t) => t.index === picActiveTab)?.head || '')}
+                                    title={uiText('help.tab').replace('{name}', String(effectivePicTabs.items.find((t) => t.index === picActiveTab)?.head || ''))}
+                                  />
                                 </div>
                               </div>
                             </div>

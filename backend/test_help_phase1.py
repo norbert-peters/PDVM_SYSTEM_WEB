@@ -123,6 +123,17 @@ def test_target_uids_are_stable_and_validated():
     assert rec.new_version(None) == "v1.0.0" and rec.new_version("v1.0.0") == "v1.0.1" and rec.new_version("kaputt") == "v1.0.0"
 
 
+def test_frame_tab_targets_combine_frame_and_tab_number():
+    assert rec.target_uuid("frame_tab", f"{CONTROL}:2") == rec.target_uuid("frame_tab", f"{CONTROL.upper()}:2")
+    assert rec.target_uuid("frame_tab", f"{CONTROL}:2") != rec.target_uuid("frame_tab", f"{CONTROL}:3")
+    assert rec.target_uuid("frame_tab", f"{CONTROL}:2") != rec.target_uuid("frame", CONTROL)
+    assert rec.split_frame_tab(f"{CONTROL.upper()}:12") == (CONTROL.lower(), 12)
+    for bad in (CONTROL, f"{CONTROL}:0", f"{CONTROL}:100", f"{CONTROL}:x", f"{CONTROL}:02", "kein-guid:1"):
+        with pytest.raises(HelpValidationError):
+            rec.target_uuid("frame_tab", bad)
+    assert rec.kind_of_type("frame_tab") == "help"
+
+
 def test_a_session_write_creates_a_draft_and_never_an_approved_text():
     uid, new = new_record(**{"DE-DE": {"DRAFT": draft()}})
     saved = rules("help", "system", uid, None, new)

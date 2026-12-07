@@ -3,6 +3,7 @@ import type { FrameRuntime } from '../../api/client'
 import { PdvmInputControl } from '../common/PdvmInputControl'
 import { IMMUTABLE_LOCK_HINT, isImmutableLocked, readFieldValue, unsupportedTypeMessage, writeFieldValue } from './frameRuntime'
 import { uiText } from '../../i18n/uiTexts'
+import { PdvmHelpButton } from '../help/PdvmHelpButton'
 
 export type FrameFormError = { group: string; field: string; message: string }
 
@@ -61,6 +62,15 @@ export function PdvmFrameForm(props: {
               </button>
             ))}
           </div>
+          {dbHelp && frame.uid ? (
+            <div className="pdvm-tabs__actions">
+              <PdvmHelpButton
+                target={{ type: 'frame_tab', uid: `${String(frame.uid).toLowerCase()}:${activeTab}` }}
+                name={frame.tabs.find((t) => t.index === activeTab)?.head || ''}
+                title={uiText('help.tab').replace('{name}', frame.tabs.find((t) => t.index === activeTab)?.head || '')}
+              />
+            </div>
+          ) : null}
         </div>
       ) : null}
       <div

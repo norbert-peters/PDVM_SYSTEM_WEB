@@ -5,7 +5,7 @@
   "languages": ["DE-DE", "EN-US"],
   "default_language": "DE-DE",
   "target_types": {
-    "help": ["control", "frame", "view", "dialog", "app", "menu", "chapter"],
+    "help": ["control", "frame", "frame_tab", "view", "dialog", "app", "menu", "chapter"],
     "tooltip": ["menu_item", "action"]
   },
   "tables": {

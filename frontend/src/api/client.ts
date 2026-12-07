@@ -1316,7 +1316,7 @@ export interface AccessCatalogOption {
 }
 
 /** Hilfe und Tooltips (Regel 1.27, `docs/specs/PDVM_HILFE_TOOLTIPS_SPEC_V1.md`) */
-export type HelpTargetType = 'control' | 'frame' | 'view' | 'dialog' | 'app' | 'menu' | 'chapter'
+export type HelpTargetType = 'control' | 'frame' | 'frame_tab' | 'view' | 'dialog' | 'app' | 'menu' | 'chapter'
 
 export interface HelpBlock {
   ID: string

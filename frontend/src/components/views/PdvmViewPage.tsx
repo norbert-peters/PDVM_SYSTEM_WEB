@@ -823,7 +823,7 @@ export function PdvmViewPageContent({
           <div className="pdvm-view__title">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <h3 className="pdvm-view__name">{defQuery.data?.name || 'View'}</h3>
-              <PdvmHelpButton target={{ type: 'view', uid: String(viewGuid).toLowerCase() }} name={defQuery.data?.name || 'View'} />
+              {embedded ? null : <PdvmHelpButton target={{ type: 'view', uid: String(viewGuid).toLowerCase() }} name={defQuery.data?.name || 'View'} />}
             </div>
             <div className="pdvm-view__meta">
               VIEW_GUID: {viewGuid} · Tabelle: {matrixQuery.data?.table || defQuery.data?.root?.TABLE || ''} · Treffer: {totalAfterFilter}
