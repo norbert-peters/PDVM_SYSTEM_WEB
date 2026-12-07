@@ -11,16 +11,18 @@ Router ohne SQL; die Logik liegt in `app.core.help_service`. Geschrieben wird nu
 | POST /api/help/{scope}/{type}/{uid}/approve           | Rolle des Geltungsbereichs      |
 | DELETE /api/help/mandant/{type}/{uid}                 | Rolle man_hilfe                 |
 | PUT  /api/help/tooltip/{scope}/{type}/{uid}           | Rolle des Geltungsbereichs      |
+| POST /api/help/image (multipart: scope, file)         | Rolle des Geltungsbereichs      |
+| GET  /api/help/image/{uid}                            | angemeldet                      |
 """
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
 
 from app.api.gcs import get_gcs_instance
-from app.core import help_service
+from app.core import help_images, help_service
 from app.core.help_blocks import HelpValidationError
 
 router = APIRouter()
@@ -80,6 +82,31 @@ async def put_tooltip(scope: str, target_type: str, target_uid: str, payload: To
     except help_service.HelpNotFound as exc:
         raise _not_found(exc)
     return {"status": "ok"}
+
+
+@router.post("/image")
+async def post_image(scope: str = Form(...), file: UploadFile = File(...), gcs=Depends(get_gcs_instance)) -> Dict[str, Any]:
+    """Bild hochladen (Rolle des Geltungsbereichs); Antwort: `uid` für `REF` des Bildblocks."""
+    data = await file.read(help_images.max_upload_bytes() + 1)
+    try:
+        return await help_service.save_image(gcs, scope, data)
+    except HelpValidationError as exc:
+        raise _bad(exc)
+
+
+@router.get("/image/{uid}")
+async def get_image(uid: str, gcs=Depends(get_gcs_instance)) -> Response:
+    """Bild für angemeldete Benutzer; der Inhalt ist über die UID unveränderlich und deshalb dauerhaft zwischenspeicherbar."""
+    try:
+        fmt, data = await help_service.load_image(gcs, uid)
+    except HelpValidationError as exc:
+        raise _bad(exc)
+    except help_service.HelpNotFound as exc:
+        raise _not_found(exc)
+    headers = {"Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Vary": "Authorization"}
+    if fmt == "svg":
+        headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+    return Response(data, media_type="image/svg+xml" if fmt == "svg" else "image/png", headers=headers)
 
 
 @router.get("/{target_type}/{target_uid}")

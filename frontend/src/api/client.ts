@@ -1352,9 +1352,68 @@ export interface HelpResolved {
   has_draft: boolean
 }
 
+export interface HelpEditContent {
+  TITLE?: string
+  BLOCKS?: HelpBlock[]
+  MODE?: 'replace' | 'append'
+}
+
+export interface HelpEditLanguage {
+  main: HelpEditContent | null
+  STATUS?: string | null
+  VERSION?: string | null
+  APPROVED_BY?: string | null
+  APPROVED_AT?: string | null
+  draft: (HelpEditContent & { STATUS?: string | null; UPDATED_BY?: string | null; UPDATED_AT?: string | null }) | null
+}
+
+export interface HelpEditScope {
+  exists: boolean
+  root: Record<string, any>
+  languages: Record<string, HelpEditLanguage>
+}
+
+export interface HelpEditData {
+  type: string
+  uid: string
+  languages: string[]
+  default_language: string
+  can_edit: { system: boolean; mandant: boolean }
+  system: HelpEditScope
+  mandant: HelpEditScope
+}
+
+export type HelpScope = 'system' | 'mandant'
+
+export interface HelpSaveLanguage {
+  title: string
+  blocks: HelpBlock[]
+  mode?: 'replace' | 'append'
+}
+
 export const helpAPI = {
   get: async (type: HelpTargetType, uid: string, language: string, context?: string): Promise<HelpResolved> =>
     (await api.get(`/help/${encodeURIComponent(type)}/${encodeURIComponent(uid)}`, { params: { language, context } })).data,
+  edit: async (type: HelpTargetType, uid: string): Promise<HelpEditData> =>
+    (await api.get(`/help/${encodeURIComponent(type)}/${encodeURIComponent(uid)}/edit`)).data,
+  /** Speichert Entwürfe; `null` je Sprache entfernt den Entwurf der Sprache */
+  save: async (scope: HelpScope, type: HelpTargetType, uid: string, languages: Record<string, HelpSaveLanguage | null>): Promise<void> => {
+    await api.put(`/help/${scope}/${encodeURIComponent(type)}/${encodeURIComponent(uid)}`, { languages })
+  },
+  approve: async (scope: HelpScope, type: HelpTargetType, uid: string, languages: string[]): Promise<void> => {
+    await api.post(`/help/${scope}/${encodeURIComponent(type)}/${encodeURIComponent(uid)}/approve`, { languages })
+  },
+  /** „Zurück auf Standard“: entfernt den Mandantentext */
+  resetMandant: async (type: HelpTargetType, uid: string): Promise<boolean> =>
+    (await api.delete(`/help/mandant/${encodeURIComponent(type)}/${encodeURIComponent(uid)}`)).data.removed,
+  uploadImage: async (scope: HelpScope, file: File): Promise<{ uid: string; width: number; height: number; created: boolean }> => {
+    const form = new FormData()
+    form.append('scope', scope)
+    form.append('file', file)
+    return (await api.post('/help/image', form)).data
+  },
+  /** Bild mit Token laden (Blob-URL im Aufrufer) */
+  imageBlob: async (uid: string): Promise<Blob> => (await api.get(`/help/image/${encodeURIComponent(uid)}`, { responseType: 'blob' })).data,
 }
 
 // Default export for backward compatibility

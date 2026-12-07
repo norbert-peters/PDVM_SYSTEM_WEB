@@ -201,3 +201,202 @@
 .pdvm-help-btn:hover {
   background: var(--state-hover);
 }
+
+.pdvm-help__p,
+.pdvm-help__callout {
+  white-space: pre-line;
+}
+
+.pdvm-help__image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--border-radius-md);
+  border: 1px solid var(--color-border-light);
+}
+
+.pdvm-help-modal--wide {
+  width: min(1180px, 98vw);
+  max-height: min(92vh, 960px);
+}
+
+.pdvm-help-modal__tabs {
+  display: flex;
+  gap: var(--spacing-xs);
+  margin-left: auto;
+}
+
+.pdvm-help-modal__tab {
+  height: 28px;
+  padding: 0 var(--spacing-md);
+  border-radius: var(--border-radius-md);
+  border: 1px solid var(--color-border-medium);
+  background: var(--color-background-primary);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.pdvm-help-modal__tab[aria-selected='true'] {
+  background: var(--color-background-secondary);
+  color: var(--color-text-primary);
+  font-weight: 700;
+}
+
+/* Blockeditor */
+.pdvm-help-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.pdvm-help-editor__bar,
+.pdvm-help-editor__rowHead,
+.pdvm-help-editor__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+.pdvm-help-editor__inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+}
+
+.pdvm-help-editor__spacer {
+  flex: 1 1 auto;
+}
+
+.pdvm-help-editor select,
+.pdvm-help-editor__input,
+.pdvm-help-editor__btn,
+.pdvm-help-editor__rowHead button,
+.pdvm-help-editor__toolbar button {
+  border-radius: var(--border-radius-md);
+  border: 1px solid var(--color-border-medium);
+  background: var(--color-background-primary);
+  color: var(--color-text-primary);
+  font: inherit;
+}
+
+.pdvm-help-editor select,
+.pdvm-help-editor__btn,
+.pdvm-help-editor__rowHead button,
+.pdvm-help-editor__toolbar button {
+  padding: 2px var(--spacing-sm);
+  cursor: pointer;
+}
+
+.pdvm-help-editor__rowHead button:disabled,
+.pdvm-help-editor__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pdvm-help-editor__btn[aria-pressed='true'] {
+  background: var(--color-background-secondary);
+  font-weight: 700;
+}
+
+.pdvm-help-editor__input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--spacing-xs) var(--spacing-sm);
+  resize: vertical;
+}
+
+.pdvm-help-editor__input:focus {
+  outline: none;
+  border-color: var(--state-focus-border);
+  box-shadow: 0 0 0 3px var(--state-focus-ring);
+}
+
+.pdvm-help-editor__langHead,
+.pdvm-help-editor__cols {
+  display: grid;
+  gap: var(--spacing-md);
+}
+
+.pdvm-help-editor__langName {
+  font-weight: 800;
+  color: var(--color-text-primary);
+}
+
+.pdvm-help-editor__status {
+  font-size: var(--font-size-xs);
+}
+
+.pdvm-help-editor__cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+  min-width: 0;
+}
+
+.pdvm-help-editor__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pdvm-help-editor__toolbar {
+  display: flex;
+  gap: var(--spacing-xs);
+}
+
+.pdvm-help-editor__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-sm);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--border-radius-md);
+  background: var(--color-background-secondary);
+}
+
+.pdvm-help-editor__missing {
+  color: var(--color-text-disabled);
+}
+
+.pdvm-help-editor__imageBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-sm);
+  max-width: 320px;
+}
+
+.pdvm-help-editor__file {
+  display: inline-block;
+}
+
+.pdvm-help-editor__preview {
+  padding: var(--spacing-md);
+  border: 1px solid var(--color-border-medium);
+  border-radius: var(--border-radius-md);
+  background: var(--color-background-primary);
+}
+
+.pdvm-help-editor__footer {
+  position: sticky;
+  bottom: 0;
+  padding: var(--spacing-sm) 0;
+  background: var(--color-background-primary);
+  border-top: 1px solid var(--color-border-light);
+}
+
+.pdvm-help-editor__message--ok {
+  color: var(--color-success-text);
+}
+
+.pdvm-help-editor__message--error {
+  color: var(--color-error-text);
+  font-weight: 700;
+}
+
+.pdvm-help-editor__dirty {
+  color: var(--color-warning-text);
+}

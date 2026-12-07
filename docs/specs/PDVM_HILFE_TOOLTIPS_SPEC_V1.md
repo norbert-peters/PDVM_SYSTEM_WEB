@@ -1,6 +1,6 @@
 # PDVM Hilfe und Tooltips V1
 
-Status: Spezifikation mit Umsetzungsplan (Entscheidungen des Betreibers vom 2026-12-06 eingearbeitet); **Phase 0 und Phase 1 umgesetzt (2026-12-06), Phase 2 umgesetzt (2026-12-06)**, Phase 3 bis 7 offen
+Status: Spezifikation mit Umsetzungsplan (Entscheidungen des Betreibers vom 2026-12-06 eingearbeitet); **Phase 0 und Phase 1 umgesetzt (2026-12-06), Phase 2 umgesetzt (2026-12-06), Phase 3 umgesetzt (2026-12-07)**, Phase 4 bis 7 offen
 Datum: 2026-12-06
 Bezug: `ARCHITECTURE_RULES.md` (Regeln 1.1, 1.7a, 1.10, 1.12, 1.16 bis 1.20, 1.23, 1.26, 2.15, 2.16), `PDVM_ICONS_SPEC_V1.md`, `PDVM_TEXTVORLAGEN_SPEC_V1.md`, `PDVM_BERECHTIGUNGEN_KONZEPT_V1.md`, `PDVM_TABELLENTYPEN_UND_I18N_STRUKTUR_SPEC_V1.md`
 
@@ -288,9 +288,13 @@ Jede Phase endet mit Tests, Doku und (bei Datenänderungen) Backup, Dry-Run, `--
 - Menüs und Aktionen (Tooltips) folgen in Phase 4; der Dialog-Kopf-Knopf für Frames erscheint nur im Reiter mit Frame-Modul.
 - **Abnahme:** `tsc --noEmit` und Theme-Wächter grün; Sichtprüfung im Browser (Hell/Dunkel, Tastatur) durch den Betreiber.
 
-### Phase 3: Pflege
-- `PdvmHelpEditor` mit Parallelansicht, Entwurf/Freigabe, Mandanten-Überschreibung (Ersetzen/Ergänzen, Zurück auf Standard), Bild-Upload samt Auslieferung (Abschnitt 7), „Hilfe anlegen“ bei leerem Ziel.
-- **Abnahme:** Rolle `sys_hilfe` legt Text an, gibt frei, Mandant ergänzt und ersetzt; normale Benutzer sehen nur Freigegebenes.
+### Phase 3: Pflege (umgesetzt 2026-12-07)
+- **Editor:** `PdvmHelpEditor` (Modal-Reiter „Bearbeiten“, nur mit Rolle; im leeren Ziel „Hilfe anlegen“). Parallelansicht Deutsch | Englisch: Blöcke gleicher `ID` stehen in einer Zeile, Typ/Absatzart/Bild/Breite gelten für die Zeile, Texte je Sprache (`helpEditorModel.ts`). Einfügen, Verschieben, Duplizieren, Löschen, Typwechsel, Inline-Schaltflächen (Fett, Kursiv, Code, Link), „Struktur aus Deutsch übernehmen“, Vorschau je Sprache. Leere Übersetzungen werden nicht als Blöcke gespeichert; gesendet werden nur Sprachen mit Änderung.
+- **Entwurf/Freigabe:** „Entwurf speichern“ und „Freigeben“ (speichert bei Änderungen zuerst, gibt dann alle Sprachen mit Entwurf frei); Statuszeile je Sprache (freigegeben `vX`, Entwurf). Im Editor schließt Esc das Fenster nicht (Schutz vor Datenverlust).
+- **Mandant:** Geltungsbereich-Auswahl (bei beiden Rollen), „ersetzt“ oder „ergänzt“ den Systemtext, „Systemtext als Vorlage übernehmen“, „Zurück auf Standard“.
+- **Bilder:** `help_images.py` (Prüfung mit `icon_files` und den Grenzen der Hilfe: PNG ≤ 400 KB und 1600 × 1200 px, SVG ≤ 64 KB, ≤ 30 MB je Tabelle), Bildsätze `RECORD_TYPE = image` mit inhaltsadressierter UID `uuid5(NS_HILFE, "image:<HASH>")` (gleiches Bild = gleiche UID, unveränderlich; der Guard bindet UID und Inhalt). `POST /api/help/image` (Rolle des Geltungsbereichs), `GET /api/help/image/{uid}` (angemeldet; erst Mandant, dann System; `Cache-Control: private, immutable`, `nosniff`, bei SVG abgeschottete CSP); das Frontend lädt mit Token und zeigt die **Blob-URL** (`HelpImage`, Ersatz: Alternativtext). Das Löschen nicht mehr benutzter Bilder ist nicht Teil von V1 (Phase 7).
+- `icon_files.inspect_png` nimmt optionale Grenzen entgegen (Icons unverändert 64 KB / 256 × 256).
+- **Abnahme:** `test_help_phase3.py` (Bildprüfung, UID-Bindung, Upload und Auslieferung, Rollen, Speichergrenze); Ablauf gegen die echten Datenbanken geprüft (Bild hochladen, Reiter-Hilfe mit Bild anlegen und freigeben, Mandanten-Ergänzung mit eigenem Bild, Zurücksetzen; Testsätze danach gelöscht). Sichtprüfung des Editors im Browser durch den Betreiber.
 
 ### Phase 4: Tooltips
 - Neue Struktur von `sys_tooltipdaten`, Control `tooltip_text`, Auslieferung mit Menü- und Frame-Antworten; Migration der vorhandenen Tooltips; Eingabefelder ohne Tooltip.

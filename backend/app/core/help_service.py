@@ -18,7 +18,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import asyncpg
 
-from app.core import access_service, help_policy, help_records, help_visibility
+from app.core import access_service, help_images, help_policy, help_records, help_visibility
 from app.core.access_errors import AccessDeniedError
 from app.core.central_write_service import create_record_central, update_record_central
 from app.core.help_blocks import HelpValidationError
@@ -111,6 +111,10 @@ async def guard_write(
     trusted = gcs is None
     if not trusted:
         await _require_role(gcs, scope)
+    if help_images.is_image_record(new_daten):
+        if kind != "help":
+            raise HelpValidationError("Bilder gehören in die Beschreibungstabellen")
+        return help_images.apply_image_rules(uid=uid_obj, new=new_daten)
     old = None
     if str(uid_obj) not in help_records.RESERVED_UIDS:
         row = await _db(table, gcs, system_pool, mandant_pool).get_by_uid(uid_obj)
@@ -353,3 +357,55 @@ async def save_tooltips(
     await _write(gcs, "tooltip", scope, target_type, target_uid, mutate, root_extra={"CONTEXT_UID": context} if context else None)
     if approve_now:
         await approve(gcs, scope, "tooltip", target_type, target_uid, [lang for lang, text in texts.items() if text is not None])
+
+
+# --- Bilder (Abschnitt 7) -------------------------------------------------------------------------------------------------------
+
+async def _image_bytes_total(gcs: Any, table: str) -> int:
+    pool = _db(table, gcs).get_pool()
+    async with pool.acquire() as conn:
+        try:
+            value = await conn.fetchval(
+                f"SELECT COALESCE(SUM((daten->'ROOT'->>'BYTES')::bigint), 0) FROM {table} "
+                f"WHERE daten->'ROOT'->>'RECORD_TYPE' = 'image' AND {access_service.ACTIVE_ROWS}"
+            )
+        except asyncpg.exceptions.DataError:
+            return 0
+    return int(value or 0)
+
+
+async def save_image(gcs: Any, scope: str, data: bytes) -> Dict[str, Any]:
+    """Legt ein Bild an (Rolle des Geltungsbereichs). Dasselbe Bild ergibt dieselbe UID und wird nicht doppelt gespeichert."""
+    if scope not in _RIGHTS:
+        raise HelpValidationError("scope muss system oder mandant sein")
+    await _require_role(gcs, scope)
+    file, file_hash = help_images.prepare_upload(data)
+    uid, table = help_images.image_uid(file_hash), help_policy.table_for("help", scope)
+    result = {"uid": str(uid), "hash": file_hash, "format": file["FORMAT"], "width": file["WIDTH"], "height": file["HEIGHT"], "bytes": file["BYTES"]}
+    row = await _db(table, gcs).get_by_uid(uid)
+    if row and not _is_ended(row):
+        return {**result, "created": False}
+    limit = help_policy.policy()["images"]["max_total_bytes_per_table"]
+    if await _image_bytes_total(gcs, table) + file["BYTES"] > limit:
+        raise HelpValidationError(f"Der Bildspeicher ({limit // (1024 * 1024)} MB) ist erschöpft")
+    daten = help_images.build_record(table, uid, file, file_hash, now_pdvm_str())
+    name = f"image: {file_hash}"
+    if row:
+        await update_record_central(table_name=table, uid=uid, daten=daten, name=name, gcs=gcs)
+    else:
+        await create_record_central(table_name=table, uid=uid, daten=daten, name=name, gcs=gcs)
+    invalidate_help_cache()
+    return {**result, "created": True}
+
+
+async def load_image(gcs: Any, uid: str) -> Tuple[str, bytes]:
+    """(Format, Bytes) des Bildes: erst im Mandanten, dann im System; HelpNotFound, wenn es keins gibt."""
+    try:
+        uid_obj = uuid.UUID(str(uid))
+    except ValueError:
+        raise HelpValidationError("Bild-UID ungültig")
+    for scope in ("mandant", "system"):
+        daten = (await _load(gcs, "help", scope, [uid_obj]))[str(uid_obj)]
+        if daten and help_images.is_image_record(daten):
+            return help_images.to_bytes(daten)
+    raise HelpNotFound("Bild nicht gefunden")

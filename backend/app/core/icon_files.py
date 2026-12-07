@@ -154,10 +154,14 @@ def sanitize_svg(text: str) -> Tuple[str, Dict[str, int]]:
     return ET.tostring(clean, encoding="unicode"), {"width": width, "height": height}
 
 
-def inspect_png(data: bytes) -> Dict[str, int]:
-    """Prueft Struktur (Signatur, Chunks, CRC) und Maße eines PNG; liefert `width`, `height`."""
-    if len(data) > MAX_PNG_BYTES:
-        raise IconFileError(f"PNG ist größer als {MAX_PNG_BYTES // 1024} KB")
+def inspect_png(
+    data: bytes, *, max_bytes: int = MAX_PNG_BYTES, max_width: int = MAX_PNG_DIMENSION, max_height: int = MAX_PNG_DIMENSION
+) -> Dict[str, int]:
+    """Prueft Struktur (Signatur, Chunks, CRC) und Maße eines PNG; liefert `width`, `height`.
+
+    Ohne Angaben gelten die Icon-Grenzen; die Hilfe (Bilder) uebergibt eigene Grenzen."""
+    if len(data) > max_bytes:
+        raise IconFileError(f"PNG ist größer als {max_bytes // 1024} KB")
     if not data.startswith(PNG_SIGNATURE):
         raise IconFileError("Keine PNG-Datei")
     position, width, height, seen_end, first, chunks = len(PNG_SIGNATURE), 0, 0, False, True, 0
@@ -184,6 +188,6 @@ def inspect_png(data: bytes) -> Dict[str, int]:
             raise IconFileError("PNG hat zu viele Abschnitte")
     if not seen_end:
         raise IconFileError("PNG ist abgeschnitten")
-    if not (1 <= width <= MAX_PNG_DIMENSION and 1 <= height <= MAX_PNG_DIMENSION):
-        raise IconFileError(f"PNG darf höchstens {MAX_PNG_DIMENSION} × {MAX_PNG_DIMENSION} Pixel groß sein")
+    if not (1 <= width <= max_width and 1 <= height <= max_height):
+        raise IconFileError(f"PNG darf höchstens {max_width} × {max_height} Pixel groß sein")
     return {"width": width, "height": height}

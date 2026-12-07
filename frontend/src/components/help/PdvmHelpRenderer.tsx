@@ -1,10 +1,11 @@
 /**
  * Rendert Hilfeabschnitte (Block-Modell, Regel 1.27) im einheitlichen Grundlayout.
- * Bilder folgen mit Phase 3 (Blob-Laden); bis dahin steht der Alternativtext als Platzhalter.
+ * Bilder werden mit Token als Blob-URL geladen (HelpImage); Ersatz ist der Alternativtext.
  */
 import type { HelpBlock, HelpSection } from '../../api/client'
 import { uiText, type UiTextKey } from '../../i18n/uiTexts'
 import { renderInline, type HelpLinkHandler } from './helpInline'
+import { HelpImage } from './HelpImage'
 import './help.css'
 
 const CALLOUT_TITLES: Record<string, UiTextKey> = {
@@ -54,7 +55,7 @@ function Block({ block, onHelpLink }: { block: HelpBlock; onHelpLink?: HelpLinkH
     case 'image':
       return (
         <figure className="pdvm-help__figure" style={{ width: `${block.WIDTH || 100}%` }}>
-          <div className="pdvm-help__imagePlaceholder">{block.ALT || uiText('help.image')}</div>
+          {block.REF ? <HelpImage refUid={block.REF} alt={block.ALT || uiText('help.image')} /> : <div className="pdvm-help__imagePlaceholder">{block.ALT || uiText('help.image')}</div>}
           {block.CAPTION ? <figcaption>{renderInline(block.CAPTION, onHelpLink)}</figcaption> : null}
         </figure>
       )
