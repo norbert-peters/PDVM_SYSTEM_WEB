@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Login from './components/Login'
 import MandantSelect from './components/MandantSelect'
 import MandantCreate from './components/MandantCreate'
@@ -79,8 +79,28 @@ function AppContent() {
     if (idleWarningOpenRef.current) setIdleWarning(false)
   }
 
+  // Sitzung beim Server verlängern: der Keep-Alive liefert bei jedem Aufruf ein neues Token (Sliding Session), das übernommen
+  // werden muss, sonst findet der Server die Sitzung unter dem alten Token nicht mehr.
+  const renewSession = useCallback(async () => {
+    const resp = await authAPI.keepAlive()
+    if (resp?.access_token && typeof resp.access_token === 'string') {
+      updateToken(resp.access_token)
+    }
+    if (resp?.idle_timeout && Number.isFinite(resp.idle_timeout)) {
+      idleConfigRef.current.timeout = Math.trunc(Number(resp.idle_timeout))
+      sessionStore.setItem('idle_timeout', String(idleConfigRef.current.timeout))
+    }
+    if (resp?.idle_warning && Number.isFinite(resp.idle_warning)) {
+      idleConfigRef.current.warning = Math.trunc(Number(resp.idle_warning))
+      sessionStore.setItem('idle_warning', String(idleConfigRef.current.warning))
+    }
+  }, [updateToken])
+
+  // Nur Anmeldung und Mandant starten den Zeitgeber neu, nicht jede Token-Erneuerung (sonst würde jeder Keep-Alive die Inaktivität zurücksetzen)
+  const hasSession = !!token
+
   useEffect(() => {
-    if (!token || !mandantId) {
+    if (!hasSession || !mandantId) {
       setIdleWarning(false)
       setIdleRemainingSec(null)
       return
@@ -104,6 +124,8 @@ function AppContent() {
     setIdleWarning(false)
 
     const onActivity = () => {
+      // Bei offener Warnung zählt nur die Entscheidung im Fenster („Sitzung verlängern“), nicht Mausbewegung oder Tippen
+      if (idleWarningOpenRef.current) return
       touchActivity()
     }
 
@@ -144,18 +166,7 @@ function AppContent() {
 
       keepAliveBusyRef.current = true
       try {
-        const resp = await authAPI.keepAlive()
-        if (resp?.access_token && typeof resp.access_token === 'string') {
-          updateToken(resp.access_token)
-        }
-        if (resp?.idle_timeout && Number.isFinite(resp.idle_timeout)) {
-          idleConfigRef.current.timeout = Math.trunc(Number(resp.idle_timeout))
-          sessionStore.setItem('idle_timeout', String(idleConfigRef.current.timeout))
-        }
-        if (resp?.idle_warning && Number.isFinite(resp.idle_warning)) {
-          idleConfigRef.current.warning = Math.trunc(Number(resp.idle_warning))
-          sessionStore.setItem('idle_warning', String(idleConfigRef.current.warning))
-        }
+        await renewSession()
       } catch {
         // ignore
       } finally {
@@ -179,7 +190,7 @@ function AppContent() {
       window.clearInterval(tickId)
       window.clearInterval(pingId)
     }
-  }, [token, mandantId, logout, updateToken])
+  }, [hasSession, mandantId, logout, renewSession])
 
   // Kein Token → Login
   if (!token) {
@@ -219,12 +230,13 @@ function AppContent() {
             }
             confirmLabel="Sitzung verlängern"
             cancelLabel="Abmelden"
+            dismissible={false}
             onConfirm={async () => {
               touchActivity()
               try {
-                await authAPI.keepAlive()
+                await renewSession()
               } catch {
-                // ignore
+                // Ist die Sitzung schon beendet, antwortet der Server mit 401 und die Anmeldeseite erscheint
               }
             }}
             onCancel={() => {

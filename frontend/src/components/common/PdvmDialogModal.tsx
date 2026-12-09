@@ -30,6 +30,8 @@ export interface PdvmDialogModalProps {
 
   busy?: boolean
   error?: string | null
+  /** false: Klick neben das Fenster, Esc und × schließen nicht; nur die Schaltflächen entscheiden (z. B. Warnung vor der Abmeldung) */
+  dismissible?: boolean
 
   onConfirm?: (values: Record<string, string>) => void | Promise<void>
   onCancel: () => void
@@ -52,6 +54,7 @@ export function PdvmDialogModal(props: PdvmDialogModalProps) {
     cancelLabel,
     busy = false,
     error,
+    dismissible = true,
     onConfirm,
     onCancel,
   } = props
@@ -164,13 +167,13 @@ export function PdvmDialogModal(props: PdvmDialogModalProps) {
       aria-modal="true"
       aria-label={title}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) doCancel()
+        if (dismissible && e.target === e.currentTarget) doCancel()
       }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.preventDefault()
           e.stopPropagation()
-          doCancel()
+          if (dismissible) doCancel()
           return
         }
 
@@ -188,16 +191,18 @@ export function PdvmDialogModal(props: PdvmDialogModalProps) {
       <div className="pdvm-modal">
         <div className="pdvm-modal__header">
           <div className="pdvm-modal__title">{title}</div>
-          <button
-            type="button"
-            className="pdvm-modal__close"
-            onClick={doCancel}
-            disabled={busy}
-            aria-label="Schließen"
-            title="Schließen"
-          >
-            ×
-          </button>
+          {dismissible ? (
+            <button
+              type="button"
+              className="pdvm-modal__close"
+              onClick={doCancel}
+              disabled={busy}
+              aria-label="Schließen"
+              title="Schließen"
+            >
+              ×
+            </button>
+          ) : null}
         </div>
 
         <div className="pdvm-modal__body">
