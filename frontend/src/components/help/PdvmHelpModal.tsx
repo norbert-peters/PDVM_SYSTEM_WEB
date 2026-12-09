@@ -158,21 +158,23 @@ export function PdvmHelpModal(props: {
                   <PdvmHelpRenderer sections={data.sections} onHelpLink={(type, uid) => setStack((s) => [...s, { type, uid }])} />
                 </>
               ) : null}
-              <div className="pdvm-help-modal__footer">
-                <button
-                  type="button"
-                  className="pdvm-modal__btn"
-                  onClick={() => {
-                    onClose()
-                    navigate(`/help/${current.type}/${encodeURIComponent(current.uid)}`)
-                  }}
-                >
-                  {uiText('help.page.openIn')}
-                </button>
-              </div>
             </>
           )}
         </div>
+        {editing ? null : (
+          <div className="pdvm-modal__footer">
+            <button
+              type="button"
+              className="pdvm-modal__btn"
+              onClick={() => {
+                onClose()
+                navigate(`/help/${current.type}/${encodeURIComponent(current.uid)}`)
+              }}
+            >
+              {uiText('help.page.openIn')}
+            </button>
+          </div>
+        )}
       </div>
     </div>,
     document.body,
