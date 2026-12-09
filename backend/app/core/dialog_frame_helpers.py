@@ -303,61 +303,6 @@ async def _validate_element_list_definition_source_for_control(system_pool, *, c
             )
 
 
-def _tooltip_ref_from_item(item: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    tooltip_raw = item.get("tooltip")
-    if isinstance(tooltip_raw, dict):
-        return tooltip_raw
-    tooltip_raw = item.get("TOOLTIP")
-    if isinstance(tooltip_raw, dict):
-        return tooltip_raw
-
-    configs = _as_object(item.get("configs"))
-    config_ref = configs.get("tooltips")
-    if isinstance(config_ref, dict):
-        return config_ref
-    return None
-
-
-async def _resolve_tooltip_text_from_ref(gcs, ref: Dict[str, Any]) -> Optional[str]:
-    table = _as_text(ref.get("table") or "sys_tooltipdaten").lower()
-    key = _as_text(ref.get("key"))
-    feld = _as_text(ref.get("feld"))
-    preferred_group = _as_text(ref.get("gruppe"))
-
-    if not table or not key or not feld or not _is_guid(key):
-        return None
-
-    db = PdvmDatabase(table, system_pool=gcs._system_pool, mandant_pool=gcs._mandant_pool)
-    row = await db.get_by_uid(uuid.UUID(key))
-    if not row:
-        return None
-
-    daten = _as_object(row.get("daten"))
-    root = _as_object(daten.get("ROOT"))
-    default_group = _as_text(root.get("DEFAULT_LANGUAGE") or "DE-DE")
-
-    groups_to_try: List[str] = []
-    for candidate in [preferred_group, default_group, "DE-DE", "EN-US", "EN-EN"]:  # EN-EN: Altsaetze
-        c = _as_text(candidate)
-        if c and c not in groups_to_try:
-            groups_to_try.append(c)
-
-    for group in groups_to_try:
-        group_data = _as_object(daten.get(group))
-        entry = group_data.get(feld)
-        if isinstance(entry, str):
-            text = entry.strip()
-            if text:
-                return text
-        if isinstance(entry, dict):
-            for k in ("text", "label", "tooltip", "value"):
-                text = _as_text(entry.get(k))
-                if text:
-                    return text
-
-    return None
-
-
 def _normalize_element_field_type(value: Any) -> str:
     t = str(value or '').strip().lower()
     if t in {'number', 'int', 'float'}:
@@ -400,6 +345,20 @@ def _build_element_config_from_frame(frame_daten: Dict[str, Any]) -> Dict[str, A
     }
 
 
+def without_field_tooltips(daten: Dict[str, Any]) -> Dict[str, Any]:
+    """Frame ohne Feld-Tooltips: Eingabefelder haben nur die Hilfe, Aktionen holen ihren Tooltip aus den Tooltiptabellen (Regel 1.27)."""
+    fields = _as_object(daten.get("FIELDS"))
+    if not fields:
+        return daten
+    legacy = ("tooltip", "TOOLTIP", "TOOLTIP_REF", "help_text", "HELP_TEXT")
+    out = dict(daten)
+    out["FIELDS"] = {
+        key: ({k: v for k, v in value.items() if k not in legacy} if isinstance(value, dict) else value)
+        for key, value in fields.items()
+    }
+    return out
+
+
 async def _resolve_frame_fields(gcs, daten: Dict[str, Any], visited: Optional[set[str]] = None) -> Dict[str, Any]:
     fields = _as_object(daten.get("FIELDS"))
     if not fields:
@@ -438,21 +397,6 @@ async def _resolve_frame_fields(gcs, daten: Dict[str, Any], visited: Optional[se
                 continue
 
         merged_fields[key] = item
-
-    # Tooltip-Referenzen in Laufzeit-Tooltiptext umwandeln (Storage bleibt Referenz).
-    for key, value in list(merged_fields.items()):
-        item = _as_object(value)
-        ref = _tooltip_ref_from_item(item)
-        if not ref:
-            continue
-        text = await _resolve_tooltip_text_from_ref(gcs, ref)
-        if not text:
-            continue
-        next_item = dict(item)
-        next_item["TOOLTIP_REF"] = ref
-        next_item["tooltip"] = text
-        next_item["TOOLTIP"] = text
-        merged_fields[key] = next_item
 
     out = dict(daten)
     # Resolve element_list to a referenced frame when configured.

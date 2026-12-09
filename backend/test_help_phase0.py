@@ -1,9 +1,7 @@
 """Hilfe und Tooltips, Phase 0: Policy, Tabellen, Rollen und Rechte (docs/specs/PDVM_HILFE_TOOLTIPS_SPEC_V1.md, Regel 1.27)."""
-import asyncio
 import json
 import re
 import sys
-import uuid
 from pathlib import Path
 
 import pytest
@@ -11,7 +9,6 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tools"))
 
 from app.core import access_records as ar  # noqa: E402
-from app.core import dialog_frame_helpers as helpers  # noqa: E402
 from app.core import help_policy  # noqa: E402
 from app.core.mandant_db_maintenance import STANDARD_MANDANT_TABLES  # noqa: E402
 from app.core.pdvm_table_schema import PDVM_SYSTEM_TABLES  # noqa: E402
@@ -74,24 +71,3 @@ def test_every_table_belongs_to_exactly_one_right():
     for table in help_policy.all_tables():
         assert len(owners.get(table, [])) == 1, f"{table}: {owners.get(table)}"
     assert "system.tabellen" not in owners["sys_beschreibungen"]
-
-
-def test_the_tooltip_resolver_reads_en_us_and_still_the_legacy_en_en_group(monkeypatch):
-    key = str(uuid.uuid4())
-
-    class FakeDb:
-        def __init__(self, *a, **k):
-            pass
-
-        async def get_by_uid(self, uid):
-            return {"daten": {"ROOT": {}, "EN-US": {"f": {"text": "Save"}}, "EN-EN": {"g": {"text": "Old"}}}}
-
-    monkeypatch.setattr(helpers, "PdvmDatabase", FakeDb)
-    gcs = type("G", (), {"_system_pool": None, "_mandant_pool": None})()
-
-    def resolve(feld, gruppe):
-        return asyncio.run(helpers._resolve_tooltip_text_from_ref(gcs, {"table": "sys_tooltipdaten", "key": key, "feld": feld, "gruppe": gruppe}))
-
-    assert resolve("f", "EN-US") == "Save"
-    assert resolve("g", "EN-EN") == "Old"  # Altsaetze bleiben lesbar
-    assert resolve("f", "") == "Save"  # Rueckfallkette enthaelt EN-US

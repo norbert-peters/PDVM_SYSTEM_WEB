@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
 import { PdvmDialogModal } from '../common/PdvmDialogModal'
 import { PdvmInputControl, type PdvmInputType } from '../common/PdvmInputControl'
+import type { HelpTarget } from '../help/PdvmHelpModal'
 
 export type PdvmDialogInfoItem = {
   key: string
   tab: number
   label: string
-  tooltip?: string
   type: PdvmInputType
   value: unknown
+  helpTarget?: HelpTarget
 }
 
 export type PdvmDialogInfoTab = { index: number; head: string }
@@ -78,7 +79,7 @@ export function PdvmDialogInfoModal(props: {
               <PdvmInputControl
                 key={item.key}
                 label={item.label}
-                tooltip={item.tooltip}
+                helpTarget={item.helpTarget}
                 type={item.type}
                 value={item.value}
                 onChange={() => {}}

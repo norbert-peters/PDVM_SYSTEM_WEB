@@ -4,6 +4,7 @@
  */
 
 import axios from 'axios';
+import { uiLanguage } from '../i18n/uiLanguage';
 
 const API_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
 
@@ -52,6 +53,11 @@ export interface MenuResponse {
 
 export type MenuType = 'start' | 'app'
 
+/** Sprache der Tooltips (Hilfesprachen: `DE-DE`, `EN-US`) */
+function tooltipLanguage(): string {
+  return uiLanguage() === 'en' ? 'EN-US' : 'DE-DE'
+}
+
 export interface LastNavigationState {
   menu_type: MenuType
   app_name?: string | null
@@ -77,6 +83,7 @@ export async function loadStartMenu(): Promise<MenuResponse> {
   const response = await axios.get<MenuResponse>(
     `${API_URL}/menu/start`,
     {
+      params: { language: tooltipLanguage() },
       headers: {
         'Authorization': `Bearer ${token}`
       }
@@ -99,6 +106,7 @@ export async function loadAppMenu(appName: string): Promise<MenuResponse> {
   const response = await axios.get<MenuResponse>(
     `${API_URL}/menu/app/${appName}`,
     {
+      params: { language: tooltipLanguage() },
       headers: {
         'Authorization': `Bearer ${token}`
       }

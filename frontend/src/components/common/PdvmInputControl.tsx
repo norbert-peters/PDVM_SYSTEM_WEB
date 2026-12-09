@@ -13,6 +13,8 @@ import { PdvmAccessMap, PdvmAccessPicker, PdvmGrantList, PdvmStringList } from '
 import { dateToPdvmFloat, pdvmFloatToDate, pdvmNowFloat } from '../../utils/pdvmDateTime'
 import { readRootCssVar } from '../../utils/themeTokens'
 import { PdvmHelpModal, type HelpTarget } from '../help/PdvmHelpModal'
+import { PdvmTooltipInput } from '../help/PdvmTooltipInput'
+import type { TooltipTarget } from '../../api/client'
 import { uiText } from '../../i18n/uiTexts'
 import './PdvmInputControl.css'
 
@@ -30,6 +32,8 @@ export type PdvmInputType = 'string' | 'number' | 'text' | 'dropdown' | 'multi_d
   // Icons (Regel 1.25): Referenz waehlen, Farbschema waehlen, Datei fuer ein individuelles Icon (siehe PdvmIconPicker u. a.)
   | 'icon_picker' | 'icon_color' | 'icon_upload'
   | 'access_picker' | 'access_map' | 'grant_list' | 'string_list'
+  // Tooltip eines Menueeintrags oder einer Aktion (Regel 1.27): Deutsch | Englisch, schreibt sofort (siehe PdvmTooltipInput)
+  | 'tooltip_text'
 
 export type PdvmDropdownOption = { value: string; label: string; disabled?: boolean }
 export type PdvmElementDefinition = {
@@ -47,8 +51,6 @@ export type PdvmElementField = {
   placeholder?: string
   required?: boolean
   options?: PdvmDropdownOption[]
-  tooltip?: string
-  help_text?: string
   control_debug?: Record<string, any> | null
   EXPERT_MODE?: boolean
   SAVE_PATH?: string
@@ -277,6 +279,7 @@ function normalizeInputType(value: any): PdvmInputType {
   if (t === 'action' || t === 'info') return t
   if (t === 'icon_picker' || t === 'icon_color' || t === 'icon_upload') return t
   if (t === 'access_picker' || t === 'access_map' || t === 'grant_list' || t === 'string_list') return t
+  if (t === 'tooltip_text') return 'tooltip_text'
   return 'string'
 }
 
@@ -535,6 +538,8 @@ export function PdvmInputControl(props: {
   helpEnabled?: boolean
   /** Ziel der Hilfe (Regel 1.27); gesetzt: „?“ und F1 öffnen die Hilfe aus der Datenbank, Tooltip am Feld entfällt */
   helpTarget?: HelpTarget | null
+  /** Typ `tooltip_text`: Menueeintrag bzw. Aktion, deren Tooltip gepflegt wird; null = Datensatz noch nicht gespeichert. */
+  tooltipTarget?: TooltipTarget | null
   controlDebug?: Record<string, any> | null
   elementTemplate?: Record<string, any> | null
   elementLabelKeys?: string[]
@@ -568,6 +573,7 @@ export function PdvmInputControl(props: {
   const [multiAddValue, setMultiAddValue] = useState<string>('')
   const [textModalOpen, setTextModalOpen] = useState(false)
   const [secretShown, setSecretShown] = useState(false)
+  const [fieldFocused, setFieldFocused] = useState(false)
 
   const controlDebugRaw = props.controlDebug && typeof props.controlDebug === 'object' ? (props.controlDebug as Record<string, any>) : null
   const controlDebugFieldKey = String(controlDebugRaw?.FIELD_KEY || '').trim() || props.id || props.label
@@ -1200,6 +1206,19 @@ export function PdvmInputControl(props: {
     setElementModalDraft(null)
   }
 
+  if (effectiveType === 'tooltip_text') {
+    return (
+      <div className="pdvm-pic">
+        <div className="pdvm-pic__labelRow">
+          <label className="pdvm-pic__label" htmlFor={props.id}>
+            {props.label}
+          </label>
+        </div>
+        <PdvmTooltipInput id={props.id} target={props.tooltipTarget ?? null} disabled={props.disabled} />
+      </div>
+    )
+  }
+
   if (effectiveType === 'action') {
     const view = props.actionView
     return (
@@ -1230,7 +1249,14 @@ export function PdvmInputControl(props: {
   return (
     <div
       className={`pdvm-pic${props.readOnly ? ' pdvm-pic--readonly' : ''}${showHelpButton ? ' pdvm-pic--hasHelp' : ''}`}
-      title={props.helpTarget ? undefined : props.tooltip || undefined}
+      onFocus={showHelpButton ? () => setFieldFocused(true) : undefined}
+      onBlur={
+        showHelpButton
+          ? (event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFieldFocused(false)
+            }
+          : undefined
+      }
       onKeyDown={
         showHelpButton
           ? (event) => {
@@ -1266,6 +1292,7 @@ export function PdvmInputControl(props: {
         ) : null}
         {showHelpButton ? (
           <>
+            {fieldFocused ? <span className="pdvm-pic__f1Hint">{uiText('help.f1Hint')}</span> : null}
             <button
               type="button"
               className="pdvm-pic__helpBtn"
@@ -1861,7 +1888,6 @@ export function PdvmInputControl(props: {
                   <PdvmInputControl
                     key={`element-modal-${field.name}`}
                     label={field.required ? `${field.label} *` : field.label}
-                    tooltip={field.tooltip || null}
                     type={fieldType}
                     value={nestedValue}
                     options={field.options || []}
@@ -1880,7 +1906,6 @@ export function PdvmInputControl(props: {
                     }
                     placeholder={field.placeholder}
                     helpEnabled={true}
-                    helpText={field.help_text || field.tooltip || null}
                     resolutionWarning={String((field as any).resolution_warning || (field as any)?.control_debug?.RESOLUTION_WARNING || '').trim() || undefined}
                     controlDebug={nestedControlDebug}
                     onChange={(value) => {

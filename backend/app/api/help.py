@@ -5,6 +5,10 @@ Router ohne SQL; die Logik liegt in `app.core.help_service`. Geschrieben wird nu
 | Endpunkt                                              | Zugriff                         |
 |-------------------------------------------------------|---------------------------------|
 | GET  /api/help/tooltips?targets=&language=            | angemeldet                      |
+| GET  /api/help/coverage?type=&state=                  | Rolle sys_hilfe oder man_hilfe  |
+| GET  /api/help/toc?language=&drafts=                  | angemeldet (Sichtbarkeit je Ziel) |
+| GET  /api/help/search?q=&language=&drafts=            | angemeldet (nur sichtbare Ziele) |
+| GET  /api/help/fields/{dialog\|frame}/{uid}           | angemeldet, Ziel sichtbar       |
 | GET  /api/help/{type}/{uid}?language=&context=        | angemeldet, Ziel sichtbar       |
 | GET  /api/help/{type}/{uid}/edit                      | Rolle sys_hilfe oder man_hilfe  |
 | PUT  /api/help/{scope}/{type}/{uid}                   | Rolle des Geltungsbereichs      |
@@ -22,7 +26,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, Upl
 from pydantic import BaseModel, Field
 
 from app.api.gcs import get_gcs_instance
-from app.core import help_images, help_service
+from app.core import help_images, help_service, help_toc
 from app.core.help_blocks import HelpValidationError
 
 router = APIRouter()
@@ -55,6 +59,36 @@ def _bad(exc: Exception) -> HTTPException:
 
 def _not_found(exc: Exception) -> HTTPException:
     return HTTPException(status_code=404, detail=str(exc))
+
+
+@router.get("/toc")
+async def get_toc(language: Optional[str] = None, drafts: bool = False, gcs=Depends(get_gcs_instance)) -> Dict[str, Any]:
+    """Inhaltsverzeichnis der Anwendungshilfe (Kapitel und Anwendungen); `drafts` nur für Inhaber einer Hilfe-Rolle wirksam."""
+    return await help_toc.toc(gcs, language, drafts)
+
+
+@router.get("/search")
+async def get_search(q: str, language: Optional[str] = None, drafts: bool = False, gcs=Depends(get_gcs_instance)) -> Dict[str, Any]:
+    return await help_toc.search(gcs, q, language, drafts)
+
+
+@router.get("/fields/{target_type}/{target_uid}")
+async def get_fields(target_type: str, target_uid: str, language: Optional[str] = None, drafts: bool = False, gcs=Depends(get_gcs_instance)) -> Dict[str, Any]:
+    """„Felder dieser Maske“: Hilfe der Felder eines Dialogs oder Frames in der Reihenfolge des Frames."""
+    try:
+        return await help_toc.fields_of(gcs, target_type, target_uid, language, drafts)
+    except HelpValidationError as exc:
+        raise _bad(exc)
+    except help_service.HelpNotFound as exc:
+        raise _not_found(exc)
+
+
+@router.get("/coverage")
+async def get_coverage(type: Optional[str] = None, state: Optional[str] = None, gcs=Depends(get_gcs_instance)) -> Dict[str, Any]:
+    """Ziele ohne Text, mit Entwurf (zur Prüfung) und ohne englischen Text; nur für Inhaber einer Hilfe-Rolle."""
+    if state not in (None, "missing", "draft", "approved"):
+        raise HTTPException(status_code=400, detail="state muss missing, draft oder approved sein")
+    return await help_service.coverage(gcs, target_type=type, state=state)
 
 
 @router.get("/tooltips")

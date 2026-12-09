@@ -16,7 +16,6 @@ type MenuItem = {
   label?: string
   icon?: string
   icon_color?: string
-  tooltip?: string | null
   right?: string
   level?: string
   enabled?: boolean
@@ -588,7 +587,6 @@ export function PdvmMenuEditor(props: {
       type: 'BUTTON',
       label: 'Neues MenüItem',
       icon: null as any,
-      tooltip: null as any,
       enabled: true as any,
       visible: true as any,
       parent_guid: null,
@@ -609,7 +607,6 @@ export function PdvmMenuEditor(props: {
       type: 'BUTTON',
       label: 'Neues MenüItem',
       icon: null as any,
-      tooltip: null as any,
       enabled: true as any,
       visible: true as any,
       parent_guid: parentGuid,
@@ -625,7 +622,6 @@ export function PdvmMenuEditor(props: {
       type: 'BUTTON',
       label: 'Neues MenüItem',
       icon: null as any,
-      tooltip: null as any,
       enabled: true as any,
       visible: true as any,
       parent_guid: parentUid,
@@ -858,7 +854,6 @@ export function PdvmMenuEditor(props: {
   const getFieldValue = (feld: string) => {
     const key = String(feld || '').trim().toLowerCase()
     if (!selectedItem) return ''
-    if (key === 'tooltip') return selectedItem.tooltip ?? ''
     if (key === 'icon') return selectedItem.icon ?? (selectedItem as any)?.ICON ?? (selectedItem as any)?.Icon ?? ''
     if (key === 'enabled') return selectedItem.enabled ?? true
     if (key === 'visible') return selectedItem.visible ?? true
@@ -876,10 +871,6 @@ export function PdvmMenuEditor(props: {
       } else {
         patchItem(selectedItemUid, { template_guid: null, type: 'BUTTON' })
       }
-      return
-    }
-    if (key === 'tooltip') {
-      patchItem(selectedItemUid, { tooltip: String(value ?? '') || null })
       return
     }
     if (key === 'icon') {
@@ -990,7 +981,6 @@ export function PdvmMenuEditor(props: {
                   const feld = String(def.feld || '').trim()
                   const feldLower = feld.toLowerCase()
                   const label = String(def.label || def.name || feld || 'Feld')
-                  const tooltip = def.tooltip || null
                   const typ = normalizePicType(def.type)
                   const readOnly = !!def.read_only
                   const value = getFieldValue(feld)
@@ -1002,7 +992,7 @@ export function PdvmMenuEditor(props: {
 
                     return (
                       <div key={def.key || feld} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                        <div style={{ fontSize: 12, fontWeight: 700 }} title={tooltip || undefined}>
+                        <div style={{ fontSize: 12, fontWeight: 700 }}>
                           {label}
                         </div>
                         <PdvmLookupSelect
@@ -1016,6 +1006,20 @@ export function PdvmMenuEditor(props: {
                     )
                   }
 
+                  if (feldLower === 'tooltip') {
+                    // Der Tooltip steht nicht im Menüsatz, sondern in den Tooltiptabellen und wird sofort gespeichert (Regel 1.27)
+                    return (
+                      <PdvmInputControl
+                        key={def.key || feld}
+                        label={label}
+                        type="tooltip_text"
+                        value={null}
+                        onChange={() => undefined}
+                        tooltipTarget={{ type: 'menu_item', uid: selectedItemUid.toLowerCase(), context: props.menuGuid.toLowerCase() }}
+                      />
+                    )
+                  }
+
                   if (feldLower === 'icon') {
                     const rawValue = value != null ? String(value) : ''
                     const isGlyph = parseIconRef(rawValue)?.kind === 'glyph'
@@ -1024,7 +1028,6 @@ export function PdvmMenuEditor(props: {
                       <div key={def.key || feld} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                         <PdvmInputControl
                           label={label}
-                          tooltip={tooltip}
                           type="icon_picker"
                           value={rawValue}
                           readOnly={readOnly}
@@ -1048,7 +1051,6 @@ export function PdvmMenuEditor(props: {
                       <PdvmInputControl
                         key={def.key || feld}
                         label={label}
-                        tooltip={tooltip}
                         type="dropdown"
                         value={String((selectedItem as any)?.right ?? '')}
                         options={rightOptions}
@@ -1068,7 +1070,6 @@ export function PdvmMenuEditor(props: {
                       <PdvmInputControl
                         key={def.key || feld}
                         label={label}
-                        tooltip={tooltip}
                         type="dropdown"
                         value={String((selectedItem as any)?.level || 'r')}
                         options={levelOptions}
@@ -1082,7 +1083,6 @@ export function PdvmMenuEditor(props: {
                     <PdvmInputControl
                       key={def.key || feld}
                       label={label}
-                      tooltip={tooltip}
                       type={typ === 'menu_command' ? 'string' : typ}
                       value={value}
                       readOnly={readOnly}
@@ -1106,7 +1106,6 @@ export function PdvmMenuEditor(props: {
                 <PdvmInputControl
                   id="menu-item-command-handler"
                   label={String(commandHandlerDef?.label || commandHandlerDef?.name || 'Handler')}
-                  tooltip={commandHandlerDef?.tooltip || null}
                   helpText={helpTextQuery.data?.text || null}
                   type={handlerOptions.length > 0 ? 'dropdown' : 'string'}
                   value={selectedCmdHandler}

@@ -69,13 +69,13 @@ Registriert in `app/main.py`:
 | `/api/mandanten`, `/api/admin` | `mandanten.py`, `admin.py` |
 | `/api/gcs` | `gcs.py` |
 | `/api/tables`, `/api/lookups`, `/api/systemdaten` | `tables.py`, `lookups.py`, `systemdaten.py` |
-| `/api/menu`, `/api/menu-editor` | `menu.py`, `menu_editor.py` |
+| `/api/menu`, `/api/menu-editor` | `menu.py` (`GET /start`, `/app/{name}` mit `language`: setzt `tooltip` jedes Eintrags aus den Tooltiptabellen, `attach_tooltips`), `menu_editor.py` |
 | `/api/views`, `/api/dialogs`, `/api/workflow-drafts` | `views.py`, `dialogs.py`, `workflow_drafts.py` |
-| `/api/frames` | `frames.py` (`GET /{uid}/runtime?language=`, mit und ohne GCS-Session; liefert Dropdown-Optionen aus `sys_dropdowndaten`) |
+| `/api/frames` | `frames.py` (`GET /{uid}/runtime?language=`, mit und ohne GCS-Session; liefert Dropdown-Optionen aus `sys_dropdowndaten` und mit Sitzung den Tooltip der Aktionsfelder) |
 | `/api/frame-actions` | `frame_actions.py` (`POST /{id}/run` führt eine Aktion aus, `POST /state` liefert Rechte und Zustände je Satz; Register und Prüfung in `frame_action_service.py`, Regel 2.17) |
 | `/api/public` | `public_frames.py` (`GET /login-frames`, ohne Token: die drei Login-Frames; Allowlist, Typprüfung und Laden in `public_frame_service.py`, Begrenzung je IP über `rate_limit.py`, Regel 2.15) |
 | `/api/credentials` | `credentials.py` (Zugangsdaten setzen/Status, nur Admin, write-only) |
-| `/api/help` | `help.py` (`GET /{Typ}/{UID}` aufgelöste Hilfe, `/edit` Pflegedaten, `GET /tooltips` gebündelt; `PUT /{scope}/{Typ}/{UID}` Entwurf, `POST …/approve` Freigabe, `DELETE /mandant/…` Zurücksetzen, `PUT /tooltip/…`; `POST /image` Bild hochladen, `GET /image/{UID}` Bild ausliefern; angemeldet, Pflege nur mit `sys_hilfe`/`man_hilfe`; Logik in `help_service.py`, Regel 1.27) |
+| `/api/help` | `help.py` (`GET /{Typ}/{UID}` aufgelöste Hilfe, `/edit` Pflegedaten, `GET /tooltips` gebündelt, `GET /coverage` Bericht für die Pflege, `GET /toc`, `/search`, `/fields/{dialog|frame}/{UID}` Anwendungshilfe (`help_toc.py`); `PUT /{scope}/{Typ}/{UID}` Entwurf, `POST …/approve` Freigabe, `DELETE /mandant/…` Zurücksetzen, `PUT /tooltip/…`; `POST /image` Bild hochladen, `GET /image/{UID}` Bild ausliefern; angemeldet, Pflege nur mit `sys_hilfe`/`man_hilfe`; Logik in `help_service.py`, Regel 1.27) |
 | `/api/icons` | `icons.py` (`GET /manifest`, `/bundle/{hash}.json`, `/file/{hash}`, `/app/{key}.svg` ohne Token, inhaltsadressiert gecacht, Begrenzung je IP; `GET /catalog` angemeldet; `POST /upload` nur `superadmin`; Logik in `icon_service.py`, Regel 1.25) |
 | `/api/access` | `access.py` (`GET /me` wirksame Rollen/Rechte der Sitzung, `GET /rights` Rechtekatalog, `GET /catalog/{quelle}` Auswahllisten der Berechtigungs-Controls (`access_catalog`), `GET /audit` Verstöße (nur superadmin), `GET /members`, `POST /members/add` per E-Mail, `PUT /members/{uid}` Mandantenrollen und Profile; Recht `admin.benutzer`; Logik in `mandant_member_service.py`, Regel 1.26) |
 | `/api/control`, `/api/import`, `/api/releases` | `control_dict.py`, `import_data.py`, `releases.py` |

@@ -745,6 +745,7 @@ export interface FrameRuntimeField {
   display_order: number
   type: string
   label: string
+  /** Nur Aktionen (`type` = `action`) tragen einen Tooltip; Eingabefelder haben nur die Hilfe (Regel 1.27) */
   tooltip: string | null
   gruppe: string
   feld: string
@@ -1317,6 +1318,14 @@ export interface AccessCatalogOption {
 
 /** Hilfe und Tooltips (Regel 1.27, `docs/specs/PDVM_HILFE_TOOLTIPS_SPEC_V1.md`) */
 export type HelpTargetType = 'control' | 'frame' | 'frame_tab' | 'view' | 'dialog' | 'app' | 'menu' | 'chapter'
+/** Tooltips gibt es nur fuer Menueeintraege und Aktionen (Spezifikation Abschnitt 3) */
+export type TooltipTargetType = 'menu_item' | 'action'
+export interface TooltipTarget {
+  type: TooltipTargetType
+  uid: string
+  /** Menue-UID eines Menueeintrags (fuer Sichtbarkeit und Zuordnung) */
+  context?: string
+}
 
 export interface HelpBlock {
   ID: string
@@ -1356,6 +1365,8 @@ export interface HelpEditContent {
   TITLE?: string
   BLOCKS?: HelpBlock[]
   MODE?: 'replace' | 'append'
+  /** Tooltips: der Text */
+  TEXT?: string
 }
 
 export interface HelpEditLanguage {
@@ -1385,6 +1396,58 @@ export interface HelpEditData {
 
 export type HelpScope = 'system' | 'mandant'
 
+/** Anwendungshilfe (Regel 1.27, Phase 6): Inhaltsverzeichnis, Felder einer Maske, Suche */
+export interface HelpTocNode {
+  title: string
+  /** `null` bei reinen Gruppen (Untermenue) */
+  type: HelpTargetType | null
+  uid: string | null
+  draft: boolean
+  children: HelpTocNode[]
+}
+export interface HelpToc {
+  language: string
+  can_edit: { system: boolean; mandant: boolean }
+  sections: Array<{ key: 'general' | 'apps'; nodes: HelpTocNode[] }>
+}
+export interface HelpSearchHit {
+  type: HelpTargetType
+  uid: string
+  title: string
+  snippet: string
+  draft: boolean
+  fallback: boolean
+}
+export interface HelpFieldEntry {
+  uid: string
+  title: string
+  sections: HelpSection[]
+  draft: boolean
+  fallback: boolean
+}
+export type HelpCoverageState = 'missing' | 'draft' | 'approved'
+export interface HelpCoverageCounts {
+  total: number
+  approved: number
+  draft: number
+  missing: number
+  en_missing: number
+}
+export interface HelpCoverageRow {
+  type: HelpTargetType
+  uid: string
+  name: string
+  state: HelpCoverageState
+  /** Stand je Sprache: `none`, `draft`, `approved`, `approved+draft` */
+  de: string
+  en: Record<string, string>
+  has_mandant: boolean
+}
+export interface HelpCoverage {
+  summary: Record<string, HelpCoverageCounts>
+  targets: HelpCoverageRow[]
+}
+
 export interface HelpSaveLanguage {
   title: string
   blocks: HelpBlock[]
@@ -1394,18 +1457,43 @@ export interface HelpSaveLanguage {
 export const helpAPI = {
   get: async (type: HelpTargetType, uid: string, language: string, context?: string): Promise<HelpResolved> =>
     (await api.get(`/help/${encodeURIComponent(type)}/${encodeURIComponent(uid)}`, { params: { language, context } })).data,
-  edit: async (type: HelpTargetType, uid: string): Promise<HelpEditData> =>
+  edit: async (type: HelpTargetType | TooltipTargetType, uid: string): Promise<HelpEditData> =>
     (await api.get(`/help/${encodeURIComponent(type)}/${encodeURIComponent(uid)}/edit`)).data,
-  /** Speichert Entwürfe; `null` je Sprache entfernt den Entwurf der Sprache */
-  save: async (scope: HelpScope, type: HelpTargetType, uid: string, languages: Record<string, HelpSaveLanguage | null>): Promise<void> => {
-    await api.put(`/help/${scope}/${encodeURIComponent(type)}/${encodeURIComponent(uid)}`, { languages })
+  /** Speichert Entwürfe; `null` je Sprache entfernt den Entwurf der Sprache; `root` (Kapitel): PARENT, SORT, APP */
+  save: async (
+    scope: HelpScope, type: HelpTargetType, uid: string, languages: Record<string, HelpSaveLanguage | null>, root?: Record<string, any>,
+  ): Promise<void> => {
+    await api.put(`/help/${scope}/${encodeURIComponent(type)}/${encodeURIComponent(uid)}`, { languages, root })
   },
   approve: async (scope: HelpScope, type: HelpTargetType, uid: string, languages: string[]): Promise<void> => {
     await api.post(`/help/${scope}/${encodeURIComponent(type)}/${encodeURIComponent(uid)}/approve`, { languages })
   },
   /** „Zurück auf Standard“: entfernt den Mandantentext */
-  resetMandant: async (type: HelpTargetType, uid: string): Promise<boolean> =>
+  resetMandant: async (type: HelpTargetType | TooltipTargetType, uid: string): Promise<boolean> =>
     (await api.delete(`/help/mandant/${encodeURIComponent(type)}/${encodeURIComponent(uid)}`)).data.removed,
+  /** Inhaltsverzeichnis der Anwendungshilfe; `drafts` gilt nur mit Hilfe-Rolle */
+  toc: async (language: string, drafts: boolean): Promise<HelpToc> => (await api.get('/help/toc', { params: { language, drafts } })).data,
+  search: async (q: string, language: string, drafts: boolean): Promise<{ hits: HelpSearchHit[] }> =>
+    (await api.get('/help/search', { params: { q, language, drafts } })).data,
+  /** „Felder dieser Maske“: Hilfe der Felder eines Dialogs oder Frames in Frame-Reihenfolge */
+  fields: async (type: 'dialog' | 'frame', uid: string, language: string, drafts: boolean): Promise<{ fields: HelpFieldEntry[] }> =>
+    (await api.get(`/help/fields/${type}/${encodeURIComponent(uid)}`, { params: { language, drafts } })).data,
+  /** Bericht fuer die Pflege: Ziele ohne Text, mit Entwurf (zur Pruefung) oder ohne englischen Text; nur mit Hilfe-Rolle */
+  coverage: async (type?: HelpTargetType, state?: HelpCoverageState): Promise<HelpCoverage> =>
+    (await api.get('/help/coverage', { params: { type, state } })).data,
+  /** Tooltips gebuendelt; Schluessel der Antwort `<Typ>:<UID>` (UID klein geschrieben) */
+  tooltips: async (targets: TooltipTarget[], language: string): Promise<Record<string, string>> => {
+    const list = targets.map((t) => [t.type, t.uid, t.context].filter(Boolean).join(':')).join(',')
+    return (await api.get('/help/tooltips', { params: { targets: list, language } })).data.tooltips
+  },
+  /** Speichert Tooltip-Texte je Sprache und gibt sie sofort frei (ein Aufruf); `null` entfernt den Entwurf der Sprache */
+  saveTooltip: async (scope: HelpScope, target: TooltipTarget, texts: Record<string, string | null>): Promise<void> => {
+    await api.put(`/help/tooltip/${scope}/${encodeURIComponent(target.type)}/${encodeURIComponent(target.uid)}`, {
+      texts,
+      approve: true,
+      context: target.context,
+    })
+  },
   uploadImage: async (scope: HelpScope, file: File): Promise<{ uid: string; width: number; height: number; created: boolean }> => {
     const form = new FormData()
     form.append('scope', scope)

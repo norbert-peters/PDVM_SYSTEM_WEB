@@ -38,6 +38,17 @@
   background: var(--state-hover);
 }
 
+/* Kurzer Hinweis auf F1, solange das Feld den Fokus hat; der Hilfeknopf folgt unmittelbar */
+.pdvm-pic__f1Hint {
+  margin-left: auto;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.pdvm-pic__f1Hint + .pdvm-pic__helpBtn {
+  margin-left: 0;
+}
+
 /* Hinweis auf F1: der Hilfeknopf hebt sich ab, solange das Feld den Fokus hat */
 .pdvm-pic--hasHelp:focus-within .pdvm-pic__helpBtn:first-of-type {
   border-color: var(--state-focus-border);

@@ -125,8 +125,12 @@ def menus(monkeypatch):
     async def expand(items, group, pool):
         return items
 
+    async def no_tooltips(*args, **kwargs):
+        return None
+
     monkeypatch.setattr(menu.PdvmCentralDatabase, "load", load)
     monkeypatch.setattr(menu, "expand_templates", expand)
+    monkeypatch.setattr(menu, "attach_tooltips", no_tooltips)
     return loaded
 
 

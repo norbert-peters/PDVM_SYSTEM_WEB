@@ -17,7 +17,6 @@ export type ElementFieldRuntimeContract = {
   mappedType: 'string' | 'text' | 'textarea' | 'number' | 'dropdown' | 'multi_dropdown' | 'true_false' | 'go_select_view'
   goSelectLookupTable?: string
   readOnly: boolean
-  tooltip: string
   fieldCompositeKey: string
   sourcePath: string
   controlConfigs: Record<string, any>
@@ -127,7 +126,6 @@ export function resolveElementFieldRuntimeContract(
   const runtimeWarning = runtimeWarningParts.join(' · ') || undefined
 
   const readOnly = toBoolean(controlPayload.READ_ONLY)
-  const tooltip = String(controlPayload.TOOLTIP ?? fieldDef.tooltip ?? fieldDef.help_text ?? '').trim()
   const fieldCompositeKey = `${parentFieldKey}::${name}`
   const sourcePath = String(controlPayload.SOURCE_PATH ?? controlPayload.source_path ?? `root.${parentFieldKey}`).trim() || `root.${parentFieldKey}`
   const controlConfigs = asObject((controlPayload as any).CONFIGS ?? (controlPayload as any).configs)
@@ -146,7 +144,6 @@ export function resolveElementFieldRuntimeContract(
     mappedType,
     goSelectLookupTable: goSelectLookupTable || undefined,
     readOnly,
-    tooltip,
     fieldCompositeKey,
     sourcePath,
     controlConfigs,

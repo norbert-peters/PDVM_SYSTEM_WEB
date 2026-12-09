@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import './PdvmDialogModal.css'
 
 export type PdvmDialogModalKind = 'info' | 'confirm' | 'form'
@@ -155,7 +156,8 @@ export function PdvmDialogModal(props: PdvmDialogModalProps) {
     onCancel()
   }
 
-  return (
+  // Portal in den Body: sonst liegt der Dialog im Stapelkontext des Inhaltsbereichs und Kopfzeile/Menü verdecken ihn.
+  return createPortal(
     <div
       className="pdvm-modal__overlay"
       role="dialog"
@@ -301,6 +303,7 @@ export function PdvmDialogModal(props: PdvmDialogModalProps) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

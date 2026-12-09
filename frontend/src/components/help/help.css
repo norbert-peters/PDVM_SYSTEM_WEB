@@ -400,3 +400,221 @@
 .pdvm-help-editor__dirty {
   color: var(--color-warning-text);
 }
+
+.pdvm-help-tooltip__cols {
+  display: grid;
+  gap: var(--spacing-md);
+}
+
+.pdvm-help-tooltip__hint {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.pdvm-help-review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+  padding: var(--spacing-md);
+  color: var(--color-text-primary);
+}
+
+.pdvm-help-review__summary,
+.pdvm-help-review__list {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.pdvm-help-review__summary th,
+.pdvm-help-review__summary td,
+.pdvm-help-review__list td {
+  padding: var(--spacing-xs) var(--spacing-sm);
+  border-bottom: 1px solid var(--color-border-light);
+  text-align: left;
+}
+
+.pdvm-help-review__select {
+  padding: 2px var(--spacing-sm);
+  border-radius: var(--border-radius-md);
+  border: 1px solid var(--color-border-medium);
+  background: var(--color-background-primary);
+  color: var(--color-text-primary);
+  font: inherit;
+}
+
+/* Anwendungshilfe (Phase 6) */
+.pdvm-help-page {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+  gap: var(--spacing-lg);
+  padding: var(--spacing-md);
+  color: var(--color-text-primary);
+}
+
+.pdvm-help-page__nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  align-self: start;
+  position: sticky;
+  top: var(--spacing-md);
+  max-height: calc(100vh - 2 * var(--spacing-md));
+  overflow: auto;
+}
+
+.pdvm-help-page__check {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  font-size: var(--font-size-sm);
+}
+
+.pdvm-help-page__tree {
+  list-style: none;
+  margin: 0;
+  padding-left: var(--spacing-md);
+}
+
+.pdvm-help-page__nav > nav > div > .pdvm-help-page__tree {
+  padding-left: 0;
+}
+
+.pdvm-help-page__node {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  padding: 1px 0;
+  border-radius: var(--border-radius-md);
+}
+
+.pdvm-help-page__node--active {
+  background: var(--color-background-secondary);
+  font-weight: 700;
+}
+
+.pdvm-help-page__toggle {
+  width: 1.2em;
+  flex: 0 0 1.2em;
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  padding: 0;
+}
+
+.pdvm-help-page__link {
+  border: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+}
+
+.pdvm-help-page__link:hover {
+  text-decoration: underline;
+}
+
+.pdvm-help-page__link--group {
+  color: var(--color-text-secondary);
+}
+
+.pdvm-help-page__hits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+}
+
+.pdvm-help-page__hit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  padding: var(--spacing-xs) var(--spacing-sm);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--border-radius-md);
+  background: var(--color-background-primary);
+  color: var(--color-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pdvm-help-page__hit:hover {
+  background: var(--color-background-secondary);
+}
+
+.pdvm-help-page__snippet {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.pdvm-help-page__content {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+}
+
+.pdvm-help-page__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-xs);
+}
+
+.pdvm-help-page__title {
+  margin: 0 0 var(--spacing-sm);
+}
+
+.pdvm-help-page__fields {
+  border-top: 1px solid var(--color-border-light);
+  padding-top: var(--spacing-md);
+}
+
+.pdvm-help-page__field {
+  margin-bottom: var(--spacing-md);
+}
+
+.pdvm-help-page__form {
+  max-width: 520px;
+  padding: var(--spacing-md);
+  border: 1px solid var(--color-border-medium);
+  border-radius: var(--border-radius-md);
+  background: var(--color-background-secondary);
+}
+
+/* Druckansicht: nur der Inhalt von .pdvm-help-print-root (Kapitel mit Unterthemen), ohne Kopfzeile, Menü und Navigation */
+.pdvm-help-print-root {
+  display: none;
+}
+
+@media print {
+  body.pdvm-help-printing > *:not(.pdvm-help-print-root) {
+    display: none !important;
+  }
+
+  body.pdvm-help-printing .pdvm-help-print-root {
+    display: block;
+    color: #000; /* guard-allow-color */
+    background: #fff; /* guard-allow-color */
+  }
+
+  .pdvm-help-print-root__doc {
+    break-after: page;
+  }
+
+  .pdvm-help-print-root__doc:last-child {
+    break-after: auto;
+  }
+}
+
+@media (max-width: 800px) {
+  .pdvm-help-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pdvm-help-page__nav {
+    position: static;
+    max-height: none;
+  }
+}

@@ -25,11 +25,13 @@ async def get_frame_runtime(
         raise HTTPException(status_code=400, detail="Ungültige frame_guid")
 
     token = current_user.get("token")
-    scope = await frames.resolve_pool_scope(get_gcs_session(token) if token else None)
+    gcs = get_gcs_session(token) if token else None
+    scope = await frames.resolve_pool_scope(gcs)
     try:
         payload = await frames.load_frame_runtime(scope, frame_uuid, language)
     except frames.FrameNotFoundError:
         raise HTTPException(status_code=404, detail=f"Frame nicht gefunden: {frame_guid}")
 
-    frames.ensure_frame_access(current_user, payload["root"], get_gcs_session(token) if token else None)
+    frames.ensure_frame_access(current_user, payload["root"], gcs)
+    await frames.attach_action_tooltips(gcs, payload, language)
     return payload

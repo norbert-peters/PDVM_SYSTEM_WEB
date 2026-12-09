@@ -9,7 +9,7 @@ import uuid
 import json
 from pydantic import BaseModel, Field
 from ..core.security import get_current_user, session_roles
-from ..core import access_service
+from ..core import access_service, help_service
 from ..core.pdvm_central_datenbank import PdvmCentralDatabase
 from ..api.gcs import get_gcs_instance
 
@@ -200,6 +200,7 @@ def _clone_template_items(
 
         next_item = {**item}
         next_item["parent_guid"] = new_parent
+        next_item["tooltip_ref"] = {"uid": old_uid_str}  # Der Tooltip gehört zum Eintrag des Template-Menüs, nicht zum Klon
 
         if is_top_level:
             try:
@@ -363,6 +364,8 @@ async def expand_templates(gruppe_items: Dict[str, Any], gruppe_name: str, syste
 
                 # Einfügen an der Spacer-Position (neue UIDs, Parent+Sort Anpassung)
                 cloned = _clone_template_items(template_items, item)
+                for clone in cloned.values():
+                    clone["tooltip_ref"]["menu"] = str(template_guid)
                 result.update(cloned)
 
                 logger.info(
@@ -375,10 +378,43 @@ async def expand_templates(gruppe_items: Dict[str, Any], gruppe_name: str, syste
     return result
 
 
+async def attach_tooltips(gcs, menu_guid: str, language: Optional[str], *groups: Dict[str, Any]) -> None:
+    """Setzt `tooltip` jedes Eintrags aus `sys_/msy_tooltipdaten` (Regel 1.27); der Mandantentext ersetzt den Systemtext.
+
+    Die Gruppen sind bereits nach Rollen, Rechten und Anwendungen gefiltert; Klone von Template-Einträgen tragen den Tooltip ihrer
+    Vorlage (`tooltip_ref`). Ein Fehler beim Laden der Tooltips lässt das Menü selbst unberührt.
+    """
+    entries = []
+    targets: Dict[Tuple[str, str, Optional[str]], None] = {}
+    for items in groups:
+        for key, item in (items or {}).items():
+            if not isinstance(item, dict):
+                continue
+            ref = item.pop("tooltip_ref", None) or {}
+            item["tooltip"] = None  # nur der Tooltip aus den Hilfetabellen gilt
+            try:
+                uid = str(uuid.UUID(str(ref.get("uid") or key))).lower()
+            except ValueError:
+                continue
+            target = ("menu_item", uid, str(ref.get("menu") or menu_guid))
+            targets[target] = None
+            entries.append((item, uid))
+    if not targets:
+        return
+    try:
+        texts = await help_service.resolve_tooltips(gcs, list(targets), language, visibility_checked=True)
+    except Exception as exc:  # Tooltips sind optional
+        logger.warning(f"Tooltips des Menüs {menu_guid} nicht geladen: {exc}")
+        return
+    for item, uid in entries:
+        item["tooltip"] = texts.get(f"menu_item:{uid}")
+
+
 @router.get("/start")
 async def get_start_menu(
     current_user: dict = Depends(get_current_user),
-    gcs = Depends(get_gcs_instance)
+    gcs = Depends(get_gcs_instance),
+    language: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Lädt das Startmenü des Mandanten (Katalog `sys_anwendungen`, `asy_mandanten.CONFIG.START_MENU` überschreibt den Standard)
@@ -427,6 +463,7 @@ async def get_start_menu(
         # Enforce invariants after expansion (parents become SUBMENU, commands stripped)
         grund = _normalize_menu_group(grund)
         vertikal = _normalize_menu_group(vertikal)
+        await attach_tooltips(gcs, menu_guid, language, grund, vertikal)
         
         return {
             "uid": menu_guid,
@@ -449,7 +486,8 @@ async def get_start_menu(
 async def get_app_menu(
     app_name: str,
     current_user: dict = Depends(get_current_user),
-    gcs = Depends(get_gcs_instance)
+    gcs = Depends(get_gcs_instance),
+    language: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Lädt ein App-Menü aus dem Anwendungskatalog (`sys_anwendungen`), wenn die Anwendung für die Sitzung verfügbar ist
@@ -509,6 +547,7 @@ async def get_app_menu(
         # Enforce invariants after expansion (parents become SUBMENU, commands stripped)
         grund = _normalize_menu_group(grund)
         vertikal = _normalize_menu_group(vertikal)
+        await attach_tooltips(gcs, menu_guid, language, grund, vertikal)
         
         # DEBUG: Zeige was zurückgegeben wird
         logger.info(f"📤 API Response für {app_name}:")

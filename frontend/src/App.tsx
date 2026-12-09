@@ -9,6 +9,8 @@ import TableView from './components/TableView'
 import PdvmViewPage from './components/views/PdvmViewPage'
 import PdvmDialogPage from './components/dialogs/PdvmDialogPage'
 import ThemeEditorPage from './components/design/ThemeEditorPage'
+import HelpReviewPage from './components/help/HelpReviewPage'
+import HelpPage from './components/help/HelpPage'
 import MenuHome from './components/menu/MenuHome'
 import { AppLayout } from './components/layout'
 import { MenuProvider } from './contexts/MenuContext'
@@ -219,6 +221,9 @@ function AppContent() {
             <Route path="/view/:viewGuid" element={<PdvmViewPage />} />
             <Route path="/dialog/:dialogGuid" element={<PdvmDialogPage />} />
             <Route path="/design" element={<ThemeEditorPage />} />
+            <Route path="/help" element={<HelpPage />} />
+            <Route path="/help/review" element={<HelpReviewPage />} />
+            <Route path="/help/:type/:uid" element={<HelpPage />} />
             <Route path="/mandant/new" element={<MandantCreate />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

@@ -184,14 +184,10 @@ async function handleToggleMenu(_item: MenuItem, context: MenuHandlerContext): P
 
 /**
  * Handler: show_help
- * Zeigt Hilfe-Dialog (TODO: Implementierung)
+ * Öffnet die Anwendungshilfe (feste Route `/help`; Regel 1.27)
  */
-async function handleShowHelp(item: MenuItem, _context: MenuHandlerContext): Promise<void> {
-  const helpText = item.command?.params?.help_text || 'Hilfe';
-  const helpType = item.command?.params?.help_type || 'dialog';
-  
-  // TODO: Hilfe-Dialog implementieren
-  _context.showError(`Hilfe (${helpType}): ${helpText}`);
+async function handleShowHelp(_item: MenuItem, context: MenuHandlerContext): Promise<void> {
+  context.navigate('/help');
 }
 
 /**

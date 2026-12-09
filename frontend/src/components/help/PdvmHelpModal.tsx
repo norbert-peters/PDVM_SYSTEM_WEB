@@ -3,6 +3,8 @@
  * Interne Links `help:<Typ>/<UID>` wechseln den Inhalt, „Zurück“ kehrt zum vorherigen Ziel zurück.
  */
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { helpAPI, type HelpTargetType } from '../../api/client'
 import { uiLanguage } from '../../i18n/uiLanguage'
@@ -33,6 +35,7 @@ export function PdvmHelpModal(props: {
 }) {
   const { open, onClose } = props
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const [stack, setStack] = useState<HelpTarget[]>([])
   const [editing, setEditing] = useState(false)
   const current = stack.length ? stack[stack.length - 1] : props.target
@@ -90,7 +93,8 @@ export function PdvmHelpModal(props: {
     void queryClient.invalidateQueries({ queryKey: ['help-edit'] })
   }
 
-  return (
+  // Portal in den Body: sonst liegt das Hilfefenster im Stapelkontext des Inhaltsbereichs und Kopfzeile/Menü verdecken es.
+  return createPortal(
     <div
       className="pdvm-modal__overlay"
       role="presentation"
@@ -154,10 +158,23 @@ export function PdvmHelpModal(props: {
                   <PdvmHelpRenderer sections={data.sections} onHelpLink={(type, uid) => setStack((s) => [...s, { type, uid }])} />
                 </>
               ) : null}
+              <div className="pdvm-help-modal__footer">
+                <button
+                  type="button"
+                  className="pdvm-modal__btn"
+                  onClick={() => {
+                    onClose()
+                    navigate(`/help/${current.type}/${encodeURIComponent(current.uid)}`)
+                  }}
+                >
+                  {uiText('help.page.openIn')}
+                </button>
+              </div>
             </>
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

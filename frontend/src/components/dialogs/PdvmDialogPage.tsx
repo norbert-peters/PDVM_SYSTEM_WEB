@@ -38,6 +38,7 @@ import { PdvmDialogModal, type PdvmDialogModalField } from '../common/PdvmDialog
 import { PdvmDialogInfoModal, type PdvmDialogInfoItem, type PdvmDialogInfoTab } from './PdvmDialogInfoModal'
 import { PdvmInputControl, type PdvmDropdownOption, type PdvmElementDefinition, type PdvmElementField } from '../common/PdvmInputControl'
 import { PdvmHelpButton } from '../help/PdvmHelpButton'
+import { tooltipKey, useTooltips } from '../help/useTooltips'
 import { uiText } from '../../i18n/uiTexts'
 import type { HelpTarget } from '../help/PdvmHelpModal'
 import { PdvmTabLabel } from '../common/PdvmTabLabel'
@@ -351,8 +352,9 @@ function buildFlatPicControl(params: {
 
 function normalizePicType(
   value: any
-): 'string' | 'number' | 'text' | 'text_popup' | 'dropdown' | 'multi_dropdown' | 'true_false' | 'datetime' | 'date' | 'time' | 'go_select_view' | 'action' | 'info' | 'element_list' | 'group_list' | 'color' | 'css_length' | 'css_border' | 'font_family' | 'theme_preview' | 'password' | 'icon_picker' | 'icon_color' | 'icon_upload' | 'access_picker' | 'access_map' | 'grant_list' | 'string_list' {
+): 'string' | 'number' | 'text' | 'text_popup' | 'dropdown' | 'multi_dropdown' | 'true_false' | 'datetime' | 'date' | 'time' | 'go_select_view' | 'action' | 'info' | 'element_list' | 'group_list' | 'color' | 'css_length' | 'css_border' | 'font_family' | 'theme_preview' | 'password' | 'icon_picker' | 'icon_color' | 'icon_upload' | 'access_picker' | 'access_map' | 'grant_list' | 'string_list' | 'tooltip_text' {
   const t = String(value || '').trim().toLowerCase()
+  if (t === 'tooltip_text') return 'tooltip_text'
   if (t === 'password') return 'password'
   if (t === 'icon_picker' || t === 'icon_color' || t === 'icon_upload') return t
   if (t === 'access_picker' || t === 'access_map' || t === 'grant_list' || t === 'string_list') return t
@@ -566,7 +568,6 @@ function buildElementFieldsFromFrameDaten(
       const label = String((d as any).label ?? row.LABEL ?? (d as any).name ?? row.NAME ?? name).trim() || name
       const fieldType = mapPicTypeToElementFieldType((d as any).type ?? row.TYPE)
       const displayOrder = Number((d as any).display_order ?? row.DISPLAY_ORDER)
-      const tooltip = String((d as any).tooltip ?? row.TOOLTIP ?? row.HELP_TEXT ?? '').trim()
       const required = toBoolean((d as any).required ?? row.REQUIRED)
       const expertMode = !!expertModeEnabled
       const savePath = String((row as any).save_path ?? (row as any).SAVE_PATH ?? name).trim() || name
@@ -583,7 +584,6 @@ function buildElementFieldsFromFrameDaten(
             GRUPPE: String((d as any).gruppe || '').trim(),
             READ_ONLY: !!(d as any).read_only,
             SOURCE_PATH: String((d as any).source_path || '').trim(),
-            TOOLTIP: tooltip || undefined,
             CONFIGS: cfg,
             CONFIGS_ELEMENTS: cfgElements,
           }
@@ -593,8 +593,6 @@ function buildElementFieldsFromFrameDaten(
         label,
         type: fieldType,
         required,
-        tooltip: tooltip || undefined,
-        help_text: tooltip || undefined,
         ...(controlUid ? { CONTROL_UID: controlUid } : {}),
         ...(Object.keys(inlineControl).length ? { CONTROL: inlineControl } : {}),
         control_debug: {
@@ -868,6 +866,22 @@ function extractControlEditModel(daten: Record<string, any> | null | undefined):
       defs.push(base)
     }
 
+    // Aktionen haben einen Tooltip in den Tooltiptabellen (Regel 1.27); er wird am Control gepflegt und sofort gespeichert
+    if (groupName.toUpperCase() === 'CONTROL' && String(groupObj.TYPE ?? '').trim().toLowerCase() === 'action') {
+      defs.push({
+        key: 'CTRL.CONTROL.TOOLTIP_TEXT',
+        tab: tabIndex,
+        name: 'TOOLTIP_TEXT',
+        label: uiText('tooltip.label'),
+        gruppe: groupName,
+        feld: 'TOOLTIP_TEXT',
+        display_order: order,
+        read_only: false,
+        type: 'tooltip_text',
+        configs: {},
+      })
+    }
+
     tabIndex += 1
   }
 
@@ -997,7 +1011,6 @@ function extractPicDefs(frameDaten: Record<string, any> | null | undefined): Pic
       tab: tabIndex,
       name: String((item as any).name ?? (item as any).NAME ?? control.NAME ?? key).trim(),
       label: String((item as any).label ?? (item as any).LABEL ?? control.LABEL ?? control.NAME ?? key).trim(),
-      tooltip: String((item as any).tooltip ?? (item as any).TOOLTIP ?? control.TOOLTIP ?? '').trim() || undefined,
       type: String((item as any).type ?? (item as any).TYPE ?? control.TYPE ?? 'string').trim(),
       table: String((item as any).table ?? (item as any).TABLE ?? control.TABLE ?? '').trim(),
       gruppe: String((item as any).gruppe ?? (item as any).GRUPPE ?? control.GRUPPE ?? tabMeta?.group ?? '').trim(),
@@ -1115,7 +1128,6 @@ function buildCreateContextFieldsFromFrame(frameDaten: Record<string, any> | nul
         label: String(def.label || def.name || rawField).trim(),
         type: modalType,
         required: isRequired,
-        placeholder: String(def.tooltip || '').trim() || undefined,
         options,
       },
     })
@@ -2103,9 +2115,9 @@ export default function PdvmDialogPage() {
         key: String(def.key || def.name || def.feld || ''),
         tab: Number(def.tab || 1) || 1,
         label: String(def.label || def.name || def.feld || ''),
-        tooltip: def.tooltip || undefined,
         type: (['string', 'number', 'text', 'true_false', 'datetime', 'date', 'time'] as const).includes(type as any) ? type : 'string',
         value,
+        helpTarget: controlHelpTarget(def),
       } as PdvmDialogInfoItem
     })
     return { tabs, items }
@@ -2371,7 +2383,6 @@ export default function PdvmDialogPage() {
       const name = String(inheritedPayload.NAME ?? d.name ?? d.feld ?? '').trim()
       const label = String(inheritedPayload.LABEL ?? name ?? '').trim()
       const typeRaw = String(inheritedPayload.TYPE ?? d.type ?? '').trim()
-      const tooltip = String(inheritedPayload.TOOLTIP ?? d.tooltip ?? '').trim()
       const readOnly = inheritedPayload.READ_ONLY
       // GUID-only frame FIELDS often miss gruppe/feld in frame data.
       // In that case, hydrate from resolved sys_control_dict payload.
@@ -2401,7 +2412,6 @@ export default function PdvmDialogPage() {
         name: name || d.name,
         label: label || d.label,
         type: typeRaw || d.type,
-        tooltip: tooltip || d.tooltip,
         read_only: readOnly ?? d.read_only,
         configs,
       }
@@ -2409,10 +2419,24 @@ export default function PdvmDialogPage() {
   }, [effectivePicDefs, resolvedControlByGroupField, controlTemplatePayload])
 
   const uiPicDefs = useMemo(() => {
+    // Eingabefelder haben nur die Hilfe, keinen Tooltip (Regel 1.27); Aktionen holen ihn aus den Tooltiptabellen
+    const withoutTooltip = effectivePicDefsResolved.map((d) => ({ ...d, tooltip: undefined }))
     // Stufe "r" auf der Tabelle (Berechtigungen, Regel 1.26): alle Felder schreibgeschützt
-    if (String(defQuery.data?.meta?.access_level || 'w') !== 'r') return effectivePicDefsResolved
-    return effectivePicDefsResolved.map((d) => ({ ...d, read_only: true }))
+    if (String(defQuery.data?.meta?.access_level || 'w') !== 'r') return withoutTooltip
+    return withoutTooltip.map((d) => ({ ...d, read_only: true }))
   }, [effectivePicDefsResolved, defQuery.data?.meta?.access_level])
+
+  const actionTooltips = useTooltips(
+    useMemo(
+      () =>
+        uiPicDefs
+          .filter((d) => isActionField(d as FrameActionFieldLike))
+          .map((d) => controlHelpTarget(d)?.uid)
+          .filter((uid): uid is string => !!uid)
+          .map((uid) => ({ type: 'action' as const, uid })),
+      [uiPicDefs],
+    ),
+  )
 
   const buildControlDebugForField = (
     def: PicDef,
@@ -2685,6 +2709,23 @@ export default function PdvmDialogPage() {
     hostActions: isWorkflowDraftBuilderDialog ? workflowHostActions : undefined,
   })
 
+  // Tooltip einer Aktion (Control-Typ `tooltip_text`, Regel 1.27): wird sofort gespeichert und nur am Datensatz eines Controls
+  // vom Typ `action` angeboten; Eingabefelder und Menues haben andere Orte (Hilfe bzw. Menue-Editor)
+  const renderTooltipTextControl = (d: PicDef, fieldKey: string) => {
+    const recordType = String(asObject(asObject(currentDaten).CONTROL).TYPE || '').trim().toLowerCase()
+    if (recordType !== 'action') return null
+    return (
+      <PdvmInputControl
+        key={fieldKey}
+        label={d.label || d.name || d.feld || ''}
+        type="tooltip_text"
+        value={null}
+        onChange={() => undefined}
+        tooltipTarget={selectedUid && !isDraftMode ? { type: 'action', uid: String(selectedUid).toLowerCase() } : null}
+      />
+    )
+  }
+
   // Rendert ein action/info-Control, wenn es fuer Modus, Rechte und Bedingungen sichtbar ist und zur Platzierung passt
   const renderFrameActionControl = (d: PicDef, fieldKey: string, placement: 'field' | 'header') => {
     const view = buildActionView(d as FrameActionFieldLike, {
@@ -2697,7 +2738,7 @@ export default function PdvmDialogPage() {
       <PdvmInputControl
         key={fieldKey}
         label={d.label || d.name || d.feld || ''}
-        tooltip={d.tooltip}
+        tooltip={actionTooltips[tooltipKey('action', controlHelpTarget(d)?.uid ?? '')]}
         type={normalizePicType(d.type) === 'info' ? 'info' : 'action'}
         value={null}
         onChange={() => undefined}
@@ -3854,8 +3895,6 @@ export default function PdvmDialogPage() {
           ...runtime.fieldDef,
           name: runtime.name,
           label: String((runtime.fieldDef as any).label || runtime.name).trim() || runtime.name,
-          tooltip: String(runtime.fieldDef.tooltip || unresolvedMsg).trim(),
-          help_text: String(runtime.fieldDef.help_text || unresolvedMsg).trim(),
           control_debug: {
             ...asObject((runtime.fieldDef as any).control_debug),
             FIELD_KEY: `${parentFieldKey}.${runtime.name}`,
@@ -3914,10 +3953,6 @@ export default function PdvmDialogPage() {
         label: String(runtime.controlPayload.LABEL ?? runtime.fieldDef.label ?? runtime.name).trim() || runtime.name,
         required: toBoolean(runtime.fieldDef.required ?? false),
         placeholder: String(runtime.fieldDef.placeholder ?? '').trim() || undefined,
-        tooltip: runtime.tooltip || undefined,
-        help_text: runtime.runtimeWarning
-          ? `${runtime.runtimeWarning}${runtime.tooltip ? ` · ${runtime.tooltip}` : ''}`
-          : (runtime.tooltip || undefined),
         SAVE_PATH: String(runtime.fieldDef.SAVE_PATH || runtime.name).trim(),
         lookupTable: runtime.goSelectLookupTable,
         options: resolvedOptions.length
@@ -5799,6 +5834,10 @@ export default function PdvmDialogPage() {
                             updateMutation.reset()
                           }
 
+                          if (type === 'tooltip_text') {
+                            return renderTooltipTextControl(d, fieldKey)
+                          }
+
                           if (type === 'info' || type === 'action') {
                             return renderFrameActionControl(d, fieldKey, 'field')
                           }
@@ -5807,7 +5846,6 @@ export default function PdvmDialogPage() {
                             <PdvmInputControl
                               key={fieldKey}
                               label={d.label || d.name || feld}
-                              tooltip={controlHelpTarget(d, resolvedControl?.uid) ? undefined : d.tooltip}
                               helpTarget={controlHelpTarget(d, resolvedControl?.uid)}
                               type={type === 'multi_dropdown' ? 'multi_dropdown' : (type as any)}
                               value={rawValue}
@@ -5823,11 +5861,7 @@ export default function PdvmDialogPage() {
                                   ? String((d as any).lookupTable || '').trim() || resolveGoSelectViewTable(d.configs, (d as any).CONTROL)
                                   : undefined
                               }
-                              helpText={
-                                controlHelpTarget(d, resolvedControl?.uid)
-                                  ? validationMessage || null
-                                  : validationMessage ? `${validationMessage}${d.tooltip ? ` · ${d.tooltip}` : ''}` : (d.tooltip || '')
-                              }
+                              helpText={validationMessage || null}
                               resolutionWarning={String((d as any).resolution_warning || '').trim() || undefined}
                               elementTemplate={elementRuntime.elementTemplate}
                               elementFields={elementRuntime.elementFields}
@@ -6265,6 +6299,10 @@ export default function PdvmDialogPage() {
                                     updateMutation.reset()
                                   }
 
+                                  if (type === 'tooltip_text') {
+                                    return renderTooltipTextControl(d, fieldKey)
+                                  }
+
                                   if (type === 'info' || type === 'action') {
                                     return renderFrameActionControl(d, fieldKey, 'field')
                                   }
@@ -6273,7 +6311,6 @@ export default function PdvmDialogPage() {
                                     <PdvmInputControl
                                       key={fieldKey}
                                       label={d.label || d.name || feld}
-                                      tooltip={controlHelpTarget(d, resolvedControl?.uid) ? undefined : d.tooltip}
                                       helpTarget={controlHelpTarget(d, resolvedControl?.uid)}
                                       type={type === 'multi_dropdown' ? 'multi_dropdown' : (type as any)}
                                       value={rawValue}
@@ -6289,11 +6326,7 @@ export default function PdvmDialogPage() {
                                           ? String((d as any).lookupTable || '').trim() || resolveGoSelectViewTable(d.configs, (d as any).CONTROL)
                                           : undefined
                                       }
-                                      helpText={
-                                        controlHelpTarget(d, resolvedControl?.uid)
-                                          ? validationMessage || null
-                                          : validationMessage ? `${validationMessage}${d.tooltip ? ` · ${d.tooltip}` : ''}` : (d.tooltip || '')
-                                      }
+                                      helpText={validationMessage || null}
                                       resolutionWarning={String((d as any).resolution_warning || '').trim() || undefined}
                                       elementTemplate={elementRuntime.elementTemplate}
                                       elementFields={elementRuntime.elementFields}

@@ -108,7 +108,7 @@ def _build_field(key: str, item: Dict[str, Any]) -> Dict[str, Any]:
         "display_order": _to_int(item.get("display_order"), 0),
         "type": str(item.get("type") or "string").strip().lower(),
         "label": str(item.get("label") or feld or key).strip(),
-        "tooltip": str(item.get("tooltip") or "").strip() or None,
+        "tooltip": None,  # Eingabefelder haben nur die Hilfe; Aktionen bekommen ihren Tooltip aus `attach_action_tooltips` (Regel 1.27)
         "gruppe": str(item.get("gruppe") or "ROOT").strip(),
         "feld": feld,
         "source_path": str(item.get("source_path") or "root").strip() or "root",
@@ -226,6 +226,29 @@ def _check_password_input_fields(payload: Dict[str, Any]) -> None:
             field["resolution_warning"] = field["resolution_warning"] or (
                 "Control-Typ 'password_input' ist nur in Frames mit FRAME_TYPE 'public_form' erlaubt"
             )
+
+
+async def attach_action_tooltips(gcs: Any, payload: Dict[str, Any], language: Optional[str]) -> None:
+    """Setzt `tooltip` der Aktionsfelder aus den Tooltiptabellen (Ziel `action` = Control-UID); ohne Sitzung gibt es keinen Tooltip.
+
+    Das Paket selbst ist mandantenunabhaengig gecacht; der Mandantentext kommt deshalb erst hier hinzu. Ein Fehler beim Laden der
+    Tooltips laesst das Frame unberuehrt.
+    """
+    if gcs is None:
+        return
+    from app.core import help_service  # Lazy: help_service importiert den Schreib-Gateway
+
+    actions = {f["control_uid"]: f for f in payload["fields"] if f["type"] == "action" and f["control_uid"]}
+    if not actions:
+        return
+    try:
+        texts = await help_service.resolve_tooltips(
+            gcs, [("action", uid, None) for uid in actions][: help_service.MAX_TOOLTIP_TARGETS], language
+        )
+    except Exception:  # Tooltips sind optional
+        return
+    for uid, field in actions.items():
+        field["tooltip"] = texts.get(f"action:{uid.lower()}")
 
 
 async def load_frame_runtime(scope: PoolScope, frame_uid: uuid.UUID, language: Optional[str] = None) -> Dict[str, Any]:

@@ -120,6 +120,17 @@ def _menu_item_visible(snap: access_service.AccessSnapshot, roles: set, item: Di
     return True
 
 
+def menu_item_of(menu: Any, item_uid: str) -> Dict[str, Any]:
+    """Eintrag eines Menüsatzes in einer seiner Gruppen (`GRUND`, `VERTIKAL`, `TEMPLATE`, …); leer, wenn es ihn nicht gibt."""
+    for group, items in _as_dict(menu).items():
+        if group == "ROOT":
+            continue
+        item = _as_dict(_as_dict(items).get(item_uid))
+        if item:
+            return item
+    return {}
+
+
 async def can_see(
     gcs: Any, target_type: str, uid: str, *, context: Optional[str] = None, record_root: Optional[Dict[str, Any]] = None,
     memo: Optional[Dict[Tuple[str, str], Any]] = None,
@@ -135,7 +146,7 @@ async def can_see(
         if not context:
             return False
         menu = await _source(gcs, "menu", context, memo)
-        item = _as_dict(_as_dict(_as_dict(menu).get("MENU")).get(uid)) if menu else {}
+        item = menu_item_of(menu, uid) if menu else {}
         roles = set(access_service.roles_of(gcs))
         return bool(item) and _menu_item_visible(snap, roles, item)
     if target_type == "frame_tab":

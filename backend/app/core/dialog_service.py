@@ -41,9 +41,8 @@ from app.core.dialog_frame_helpers import (
     _normalize_element_field_type,
     _normalize_sys_dialog_tab_elements_for_storage,
     _resolve_frame_fields,
-    _resolve_tooltip_text_from_ref,
-    _tooltip_ref_from_item,
     _validate_element_list_definition_source_for_control,
+    without_field_tooltips,
 )
 from app.core.dialog_runtime_config import (
     _collect_edit_control_hints,
@@ -660,7 +659,7 @@ async def load_frame_definition(gcs, frame_uuid: uuid.UUID) -> Dict[str, Any]:
         raise KeyError(f"Frame nicht gefunden: {frame_uuid}")
 
     daten = row.get("daten") or {}
-    daten = await _resolve_frame_fields(gcs, daten)
+    daten = without_field_tooltips(await _resolve_frame_fields(gcs, daten))
     root = daten.get("ROOT") or {}
 
     return {

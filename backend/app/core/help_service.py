@@ -18,7 +18,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import asyncpg
 
-from app.core import access_service, help_images, help_policy, help_records, help_visibility
+from app.core import access_service, help_catalog, help_images, help_policy, help_records, help_visibility
 from app.core.access_errors import AccessDeniedError
 from app.core.central_write_service import create_record_central, update_record_central
 from app.core.help_blocks import HelpValidationError
@@ -28,6 +28,7 @@ from app.core.pdvm_datetime import datetime_to_pdvm, now_pdvm_str
 CACHE_TTL_SECONDS = 60.0
 MAX_TOOLTIP_TARGETS = 200
 _cache: Dict[Tuple[str, str, str], Tuple[float, Optional[Dict[str, Any]]]] = {}
+_index_cache: Dict[Tuple[Any, ...], Tuple[float, Any]] = {}  # Sätze und Suchindex der Anwendungshilfe (help_toc)
 _RIGHTS = {"system": "hilfe.system", "mandant": "hilfe.mandant"}
 
 
@@ -37,6 +38,7 @@ class HelpNotFound(LookupError):
 
 def invalidate_help_cache() -> None:
     _cache.clear()
+    _index_cache.clear()
 
 
 def _as_dict(value: Any) -> Dict[str, Any]:
@@ -203,9 +205,15 @@ async def load_edit(gcs: Any, target_type: str, target_uid: str) -> Dict[str, An
     }
 
 
-async def resolve_tooltips(gcs: Any, targets: List[Tuple[str, str, Optional[str]]], language: Optional[str]) -> Dict[str, str]:
-    """Tooltips gebündelt: `targets` = (Typ, UID, Menü-UID für Menüeinträge); Schlüssel der Antwort `<Typ>:<UID>`; nicht sichtbare entfallen."""
-    if len(targets) > MAX_TOOLTIP_TARGETS:
+async def resolve_tooltips(
+    gcs: Any, targets: List[Tuple[str, str, Optional[str]]], language: Optional[str], *, visibility_checked: bool = False
+) -> Dict[str, str]:
+    """Tooltips gebündelt: `targets` = (Typ, UID, Menü-UID für Menüeinträge); Schlüssel der Antwort `<Typ>:<UID>`; nicht sichtbare entfallen.
+
+    `visibility_checked`: Der Aufrufer liefert nur Ziele, die er der Sitzung ohnehin zeigt (Menüantworten sind nach Rollen, Rechten und
+    Anwendungen gefiltert); dann entfallen Sichtbarkeitsprüfung und Mengengrenze.
+    """
+    if len(targets) > MAX_TOOLTIP_TARGETS and not visibility_checked:
         raise HelpValidationError(f"höchstens {MAX_TOOLTIP_TARGETS} Ziele je Abfrage")
     lang = help_policy.help_language(language)
     _, can_sys, can_man = await _flags(gcs)
@@ -221,9 +229,50 @@ async def resolve_tooltips(gcs: Any, targets: List[Tuple[str, str, Optional[str]
         key = (target_type, str(target_uid).lower())
         uid = str(uids[key])
         text = help_records.compose_tooltip(system.get(uid), mandant.get(uid), lang, see_system_draft=can_sys, see_mandant_draft=can_man)
-        if text and await help_visibility.can_see(gcs, target_type, key[1], context=ctx, memo=memo):
+        if text and (visibility_checked or await help_visibility.can_see(gcs, target_type, key[1], context=ctx, memo=memo)):
             out[f"{key[0]}:{key[1]}"] = text
     return out
+
+
+# --- Bericht für die Erstbefüllung und Pflege (Abschnitt 9: coverage) ----------------------------------------------------------
+
+def _language_state(record: Optional[Dict[str, Any]], lang: str) -> str:
+    group = _as_dict(_as_dict(record).get(lang))
+    if group.get("DRAFT"):
+        return "draft" if not (help_records.content_of("help", group) and group.get("STATUS") == "approved") else "approved+draft"
+    return "approved" if help_records.content_of("help", group) and group.get("STATUS") == "approved" else "none"
+
+
+async def coverage(gcs: Any, *, target_type: Optional[str] = None, state: Optional[str] = None) -> Dict[str, Any]:
+    """Alle Ziele mit dem Stand ihrer Hilfe (Systemtext): `missing` (kein deutscher Text), `draft` (Entwurf wartet auf Prüfung),
+    `approved`; dazu fehlende englische Texte. Nur für Inhaber einer Hilfe-Rolle."""
+    _, can_sys, can_man = await _flags(gcs)
+    if not (can_sys or can_man):
+        raise AccessDeniedError("Der Bericht steht nur Inhabern der Rolle 'sys_hilfe' oder 'man_hilfe' zur Verfügung")
+    catalog = await help_catalog.load_catalog(getattr(gcs, "_system_pool", None))
+    targets = catalog.targets()
+    uids = {(t.type, t.uid): help_records.target_uuid(t.type, t.uid) for t in targets}
+    system, mandant = await asyncio.gather(_load(gcs, "help", "system", uids.values()), _load(gcs, "help", "mandant", uids.values()))
+    default, other = help_policy.default_language(), [lang for lang in help_policy.languages() if lang != help_policy.default_language()]
+    summary: Dict[str, Dict[str, int]] = {}
+    rows: List[Dict[str, Any]] = []
+    for t in targets:
+        record = system.get(str(uids[(t.type, t.uid)]))
+        de = _language_state(record, default)
+        pending = _has_draft(record)
+        overall = "missing" if de == "none" else "draft" if pending else "approved"
+        english = {lang: _language_state(record, lang) for lang in other}
+        counts = summary.setdefault(t.type, {"total": 0, "approved": 0, "draft": 0, "missing": 0, "en_missing": 0})
+        counts["total"] += 1
+        counts[overall] += 1
+        counts["en_missing"] += int(any(v == "none" for v in english.values()))
+        if (target_type and t.type != target_type) or (state and overall != state):
+            continue
+        rows.append({
+            "type": t.type, "uid": t.uid, "name": t.name, "state": overall, "de": de, "en": english,
+            "has_mandant": bool(mandant.get(str(uids[(t.type, t.uid)]))),
+        })
+    return {"summary": summary, "targets": rows}
 
 
 # --- Pflegen --------------------------------------------------------------------------------------------------------------------
