@@ -18,6 +18,7 @@ import { ThemeProvider, applyStoredThemeMode } from './contexts/ThemeContext'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 import type { Mandant } from './contexts/AuthContext'
 import { authAPI } from './api/client'
+import { sessionStore } from './utils/sessionStore'
 import { PdvmDialogModal } from './components/common/PdvmDialogModal'
 import { AppFavicon } from './components/common/AppFavicon'
 import { useMenu } from './contexts/MenuContext'
@@ -34,6 +35,7 @@ function AppContent() {
   const [idleRemainingSec, setIdleRemainingSec] = useState<number | null>(null)
   const lastActivityRef = useRef<number>(Date.now())
   const warningShownRef = useRef<boolean>(false)
+  const graceUntilRef = useRef<number>(0)
   const keepAliveBusyRef = useRef<boolean>(false)
   const idleWarningOpenRef = useRef<boolean>(false)
   const idleConfigRef = useRef<{ timeout: number; warning: number }>({ timeout: 0, warning: 0 })
@@ -73,6 +75,7 @@ function AppContent() {
   const touchActivity = () => {
     lastActivityRef.current = Date.now()
     warningShownRef.current = false
+    graceUntilRef.current = 0
     if (idleWarningOpenRef.current) setIdleWarning(false)
   }
 
@@ -83,8 +86,8 @@ function AppContent() {
       return
     }
 
-    const timeout = Number(localStorage.getItem('idle_timeout') || 0)
-    const warning = Number(localStorage.getItem('idle_warning') || 0)
+    const timeout = Number(sessionStore.getItem('idle_timeout') || 0)
+    const warning = Number(sessionStore.getItem('idle_warning') || 0)
     if (!Number.isFinite(timeout) || timeout <= 0) {
       setIdleWarning(false)
       setIdleRemainingSec(null)
@@ -97,6 +100,7 @@ function AppContent() {
     }
     lastActivityRef.current = Date.now()
     warningShownRef.current = false
+    graceUntilRef.current = 0
     setIdleWarning(false)
 
     const onActivity = () => {
@@ -109,17 +113,25 @@ function AppContent() {
     const tick = () => {
       const now = Date.now()
       const cfg = idleConfigRef.current
-      const idleMs = now - lastActivityRef.current
-      const remainingMs = cfg.timeout * 1000 - idleMs
-      const remainingSec = Math.max(0, Math.ceil(remainingMs / 1000))
-      setIdleRemainingSec(remainingSec)
 
-      if (remainingMs <= 0) {
+      const remainingMs = cfg.timeout * 1000 - (now - lastActivityRef.current)
+
+      if (remainingMs <= 0 && cfg.warning > 0 && !warningShownRef.current) {
+        // Der Zeitgeber war gedrosselt (Tab im Hintergrund, Ruhezustand): Die Warnung wird nachgeholt, nicht übersprungen
+        warningShownRef.current = true
+        graceUntilRef.current = now + cfg.warning * 1000
+        setIdleWarning(true)
+      }
+
+      const shownMs = graceUntilRef.current ? graceUntilRef.current - now : remainingMs
+      setIdleRemainingSec(Math.max(0, Math.ceil(shownMs / 1000)))
+
+      if (remainingMs <= 0 && (!graceUntilRef.current || now >= graceUntilRef.current)) {
         logout()
         return
       }
 
-      if (cfg.warning > 0 && remainingMs <= cfg.warning * 1000 && !warningShownRef.current) {
+      if (remainingMs > 0 && cfg.warning > 0 && remainingMs <= cfg.warning * 1000 && !warningShownRef.current) {
         setIdleWarning(true)
         warningShownRef.current = true
       }
@@ -138,11 +150,11 @@ function AppContent() {
         }
         if (resp?.idle_timeout && Number.isFinite(resp.idle_timeout)) {
           idleConfigRef.current.timeout = Math.trunc(Number(resp.idle_timeout))
-          localStorage.setItem('idle_timeout', String(idleConfigRef.current.timeout))
+          sessionStore.setItem('idle_timeout', String(idleConfigRef.current.timeout))
         }
         if (resp?.idle_warning && Number.isFinite(resp.idle_warning)) {
           idleConfigRef.current.warning = Math.trunc(Number(resp.idle_warning))
-          localStorage.setItem('idle_warning', String(idleConfigRef.current.warning))
+          sessionStore.setItem('idle_warning', String(idleConfigRef.current.warning))
         }
       } catch {
         // ignore
@@ -154,9 +166,16 @@ function AppContent() {
     tick()
     const tickId = window.setInterval(tick, 1000)
     const pingId = window.setInterval(ping, 30_000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') tick()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', tick)
 
     return () => {
       events.forEach((evt) => window.removeEventListener(evt, onActivity as any))
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', tick)
       window.clearInterval(tickId)
       window.clearInterval(pingId)
     }

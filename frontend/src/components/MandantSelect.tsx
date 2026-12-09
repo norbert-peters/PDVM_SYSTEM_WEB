@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { mandantenAPI } from '../api/client'
 import { useAuth } from '../contexts/AuthContext'
 import { rememberLanguage } from '../i18n/uiLanguage'
+import { sessionStore } from '../utils/sessionStore'
 import type { Mandant as SelectedMandant } from '../contexts/AuthContext'
 
 interface MandantSelectProps {
@@ -31,7 +32,7 @@ export default function MandantSelect({ onMandantSelected }: MandantSelectProps)
       setLoading(true)
       
       // Try to load from cache first (cached during login)
-      const cachedMandanten = localStorage.getItem('mandanten')
+      const cachedMandanten = sessionStore.getItem('mandanten')
       let mandantenList: Mandant[] = []
       
       if (cachedMandanten) {
@@ -39,7 +40,7 @@ export default function MandantSelect({ onMandantSelected }: MandantSelectProps)
       } else {
         // Fallback: Load from API if cache miss
         mandantenList = await mandantenAPI.getAll(token || '')
-        localStorage.setItem('mandanten', JSON.stringify(mandantenList))
+        sessionStore.setItem('mandanten', JSON.stringify(mandantenList))
       }
       
       setMandanten(mandantenList)
@@ -69,20 +70,20 @@ export default function MandantSelect({ onMandantSelected }: MandantSelectProps)
       const idleTimeout = Number(selected?.idle_timeout ?? selected?.idleTimeout ?? 0)
       const idleWarning = Number(selected?.idle_warning ?? selected?.idleWarning ?? 0)
       if (Number.isFinite(idleTimeout) && idleTimeout > 0) {
-        localStorage.setItem('idle_timeout', String(Math.trunc(idleTimeout)))
+        sessionStore.setItem('idle_timeout', String(Math.trunc(idleTimeout)))
       } else {
-        localStorage.removeItem('idle_timeout')
+        sessionStore.removeItem('idle_timeout')
       }
       if (Number.isFinite(idleWarning) && idleWarning > 0) {
-        localStorage.setItem('idle_warning', String(Math.trunc(idleWarning)))
+        sessionStore.setItem('idle_warning', String(Math.trunc(idleWarning)))
       } else {
-        localStorage.removeItem('idle_warning')
+        sessionStore.removeItem('idle_warning')
       }
 
       // Sitzungssprache fuer die Anmeldemaske des naechsten Besuchs merken
       rememberLanguage(selected?.language)
 
-      // Callback aufrufen (AuthContext persistiert in localStorage)
+      // Callback aufrufen (AuthContext persistiert im sessionStorage des Tabs)
       onMandantSelected({
         uid: selected.mandant_id ?? mandantId,
         name: selected.mandant_name ?? 'Mandant',

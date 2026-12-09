@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { sessionStore } from '../utils/sessionStore'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '')
 
@@ -519,7 +520,7 @@ const api = axios.create({
 // Request interceptor to automatically add token to all requests
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('token')
+    const token = sessionStore.getItem('token')
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
@@ -537,8 +538,7 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !isAuthEndpoint) {
       // Unauthorized - Token ungültig oder abgelaufen
       console.log('Token ungültig - automatischer Logout')
-      localStorage.removeItem('token')
-      localStorage.removeItem('mandant_id')
+      sessionStore.clear()
       // Reload page to trigger login screen
       window.location.href = '/'
     }

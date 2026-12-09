@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { accessAPI } from '../api/client';
+import { sessionStore } from '../utils/sessionStore';
 
 export interface User {
   uid: string;
@@ -100,14 +101,14 @@ function parseUserFromStoredUserData(userData: any): User {
 }
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
+  const [token, setToken] = useState<string | null>(sessionStore.getItem('token'));
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [currentMandant, setCurrentMandant] = useState<Mandant | null>(null);
 
-  // Initialize from LocalStorage
+  // Sitzung des Tabs wiederherstellen (sessionStorage: jeder Tab ist eine eigene Sitzung)
   useEffect(() => {
     // Restore User
-    const userDataStr = localStorage.getItem('user_data');
+    const userDataStr = sessionStore.getItem('user_data');
     if (userDataStr) {
       try {
         const userData = JSON.parse(userDataStr);
@@ -118,8 +119,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     // Restore Mandant
-    const mandantStr = localStorage.getItem('currentMandant');
-    const mandantId = localStorage.getItem('mandant_id');
+    const mandantStr = sessionStore.getItem('currentMandant');
+    const mandantId = sessionStore.getItem('mandant_id');
     if (mandantStr && mandantId) {
       try {
         const m = JSON.parse(mandantStr);
@@ -133,35 +134,36 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const login = useCallback((newToken: string) => {
-    localStorage.setItem('token', newToken);
+    sessionStore.setItem('token', newToken);
     setToken(newToken);
     
-    // User Data should be set in localStorage by the caller (Login component) 
+    // User Data should be set in the session store by the caller (Login component)
     // before calling login() or passed as arg.
-    // For now we assume consistent localStorage state.
-    const userDataStr = localStorage.getItem('user_data');
+    const userDataStr = sessionStore.getItem('user_data');
     if (userDataStr) {
       const userData = JSON.parse(userDataStr);
       setCurrentUser(parseUserFromStoredUserData(userData));
     }
 
     // Login clears mandant selection
-    localStorage.removeItem('mandant_id');
-    localStorage.removeItem('currentMandant');
+    sessionStore.removeItem('mandant_id');
+    sessionStore.removeItem('currentMandant');
     setCurrentMandant(null);
   }, []);
 
   const updateToken = useCallback((newToken: string) => {
-    localStorage.setItem('token', newToken);
+    sessionStore.setItem('token', newToken);
     setToken(newToken);
   }, []);
 
   const logout = useCallback(() => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('mandant_id');
-    localStorage.removeItem('currentMandant');
-    localStorage.removeItem('user_data');
-    localStorage.removeItem('mandanten');
+    sessionStore.removeItem('token');
+    sessionStore.removeItem('mandant_id');
+    sessionStore.removeItem('currentMandant');
+    sessionStore.removeItem('user_data');
+    sessionStore.removeItem('mandanten');
+    sessionStore.removeItem('idle_timeout');
+    sessionStore.removeItem('idle_warning');
     
     setToken(null);
     setCurrentUser(null);
@@ -169,8 +171,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const selectMandant = useCallback((mandant: Mandant) => {
-    localStorage.setItem('mandant_id', mandant.uid);
-    localStorage.setItem('currentMandant', JSON.stringify(mandant));
+    sessionStore.setItem('mandant_id', mandant.uid);
+    sessionStore.setItem('currentMandant', JSON.stringify(mandant));
     setCurrentMandant(mandant);
   }, []);
 

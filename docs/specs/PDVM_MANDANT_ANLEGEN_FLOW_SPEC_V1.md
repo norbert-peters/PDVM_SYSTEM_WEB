@@ -8,7 +8,7 @@ Status: **freigegeben und umgesetzt (2026-11-16)**, offener Punkt G der Renderin
 |---|---|
 | Einstiege | Schaltfläche „Neuer Mandant“ im alten Dashboard (`/dashboard`, eigene Farben, `--color-success`), Link in der Mandantenauswahl; im Dialog „Mandanten bearbeiten“ ist „Neuer Satz“ gesperrt. |
 | Ablauf | Drei getrennte Schritte: (1) `POST /api/mandanten/save`, (2) im Dialog „Mandanten bearbeiten“ die Aktion `mandant.setup` (Datenbank), (3) erster Login des Mandanten legt die Tabellen an. Dazwischen ein `alert` bzw. ein Hinweisfenster. |
-| Mandantenliste | Wird beim Login in den `localStorage` geladen und danach nicht mehr aktualisiert; das JWT enthält einen Schnappschuss der Benutzerdaten. Der neue Mandant (seit 2026-11-16 in `MANDANTEN.LIST` des Anlegers) erscheint erst nach neuer Anmeldung. |
+| Mandantenliste | Wird beim Login in den `sessionStorage` des Tabs geladen und danach nicht mehr aktualisiert; das JWT enthält einen Schnappschuss der Benutzerdaten. Der neue Mandant (seit 2026-11-16 in `MANDANTEN.LIST` des Anlegers) erscheint erst nach neuer Anmeldung. |
 | Rechte | Backend: `superadmin` (`require_superadmin_user`). Frontend: Schaltfläche nur für Superadmin. Menüs kennen keine Rollen (nur App-Zuordnung `MEINEAPPS`). |
 | Doppelter Code | `POST /api/mandanten/create` (Satz plus Datenbank mit Schema-Logik) wird vom Frontend nicht aufgerufen und überschneidet sich mit `/save` und `mandant.setup`. |
 
@@ -55,7 +55,7 @@ Menü „Neuer Mandant“  ->  Seite /mandant/new (Frame „Mandanten Edit“, w
 **Empfehlung: ja, nach erfolgreichem Anlegen, mit Bestätigung.**
 
 Gründe (technisch, nicht nur „sauber“):
-1. Die Mandantenliste im Browser (`localStorage`) und der JWT-Schnappschuss (`user_data`) stammen aus dem Login; ohne neuen Login ist der neue Mandant dort nicht enthalten. Das ist dieselbe Regel wie bei Rollenänderungen („wirkt nach erneutem Login“).
+1. Die Mandantenliste im Browser (`sessionStorage` des Tabs) und der JWT-Schnappschuss (`user_data`) stammen aus dem Login; ohne neuen Login ist der neue Mandant dort nicht enthalten. Das ist dieselbe Regel wie bei Rollenänderungen („wirkt nach erneutem Login“).
 2. Die GCS-Sitzung gehört zum alten Mandanten (Pools, Menü, Stichtag). Ein Wechsel ohne Abmeldung erzeugt zwei Zustände, die geprüft und synchron gehalten werden müssten.
 3. Der Aufwand der Alternative (Liste und Token nachladen) ist höher und fehleranfälliger als die Abmeldung.
 

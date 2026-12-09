@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { apiClient } from '../api/client'
+import { sessionStore } from '../utils/sessionStore'
 import { PdvmIcon } from './common/PdvmIcon'
 import './Dashboard.css'
 
@@ -40,7 +41,7 @@ export default function Dashboard({ onLogout, mandantId }: DashboardProps) {
       setLoading(true)
       setError(null)
       
-      const token = localStorage.getItem('token')
+      const token = sessionStore.getItem('token')
       const response = await apiClient.get('/menu/user/start', {
         headers: { Authorization: `Bearer ${token}` }
       })

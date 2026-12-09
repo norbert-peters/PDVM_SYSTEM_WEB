@@ -5,6 +5,7 @@
 import { createContext, useContext, useState, ReactNode } from 'react';
 import type { MenuData } from '../api/menu';
 import { loadStartMenu, loadAppMenu } from '../api/menu';
+import { sessionStore } from '../utils/sessionStore';
 
 interface MenuContextType {
   currentMenu: MenuData | null;
@@ -69,7 +70,7 @@ export function MenuProvider({ children }: MenuProviderProps) {
       const isMissingGcs = detail.toLowerCase().includes('gcs-session') || detail.toLowerCase().includes('mandant')
       if (status === 401 || (status === 404 && isMissingGcs)) {
         console.warn('GCS-Session verloren - automatischer Logout')
-        localStorage.removeItem('token')
+        sessionStore.clear()
         window.location.href = '/login'
         return
       }
@@ -124,7 +125,7 @@ export function MenuProvider({ children }: MenuProviderProps) {
       const isMissingGcs = detail.toLowerCase().includes('gcs-session') || detail.toLowerCase().includes('mandant')
       if (status === 401 || (status === 404 && isMissingGcs)) {
         console.warn('GCS-Session verloren - automatischer Logout')
-        localStorage.removeItem('token')
+        sessionStore.clear()
         window.location.href = '/login'
         return
       }

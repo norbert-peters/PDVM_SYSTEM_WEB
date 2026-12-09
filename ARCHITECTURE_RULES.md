@@ -135,6 +135,8 @@ Pflicht:
 - Backend aktualisiert Session‑Aktivität bei jeder Anfrage (Sliding Session).
 - Frontend sendet `POST /api/auth/keep-alive` bei Benutzer‑Aktivität und zeigt Warnung via `PdvmDialogModal`.
 - Bei Inaktivität wird die Session serverseitig beendet (GCS‑Session schließt Pools).
+- **Je Browser-Tab eine Sitzung (seit 2026-12-09):** Die Anmeldung (Token, Mandant, Benutzerdaten, Mandantenliste, Idle-Werte) liegt im `sessionStorage` des Tabs (`frontend/src/utils/sessionStore.ts`), nicht im `localStorage`. Jeder Tab ist eine eigene Kombination aus Benutzer und Mandant; Inaktivität, Warnung und Abmeldung zählen je Tab, mehrere Tabs können mit verschiedenen Benutzern oder Mandanten parallel arbeiten (das Backend hält GCS-Sitzungen je Token). Ein neuer Tab verlangt eine Anmeldung, „Tab duplizieren“ und Neuladen behalten sie. Im `localStorage` bleiben nur Einstellungen ohne Sitzungsbezug (Sprache, Hell/Dunkel, Icon-Modus, Theme-Cache). Neue Frontend-Zugriffe auf Token oder Mandant gehen über `sessionStore`.
+- **Warnung vor der Abmeldung:** Das Frontend meldet nie ohne Warnung ab. War der Zeitgeber gedrosselt (Tab im Hintergrund, Ruhezustand), wird die Warnung beim Zurückkehren nachgeholt und die Abmeldung erst nach der Warnzeit ausgeführt (`App.tsx`).
 
 ### 1.9 Zeitwerte im Pdvm-Format (JSONB)
 **Regel:** Zeitwerte in JSONB-Daten werden im Pdvm-Format gespeichert.

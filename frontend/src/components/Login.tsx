@@ -4,6 +4,7 @@ import { authAPI, publicAPI, type FrameRuntime, type FrameRuntimeField, type Log
 import { PdvmFrameForm } from './frames/PdvmFrameForm'
 import { uiText } from '../i18n/uiTexts'
 import { preferredLanguage } from '../i18n/uiLanguage'
+import { sessionStore } from '../utils/sessionStore'
 import { PdvmIcon } from './common/PdvmIcon'
 
 interface LoginProps {
@@ -89,7 +90,7 @@ export default function Login({ onLogin }: LoginProps) {
 
   const persistLoginData = (response: LoginResponse) => {
     if (response.user_data) {
-      localStorage.setItem(
+      sessionStore.setItem(
         'user_data',
         JSON.stringify({
           uid: response.user_id,
@@ -101,7 +102,7 @@ export default function Login({ onLogin }: LoginProps) {
       )
     }
     if (response.mandanten) {
-      localStorage.setItem('mandanten', JSON.stringify(response.mandanten))
+      sessionStore.setItem('mandanten', JSON.stringify(response.mandanten))
     }
   }
 

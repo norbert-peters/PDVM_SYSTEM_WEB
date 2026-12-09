@@ -5,6 +5,7 @@
 
 import axios from 'axios';
 import { uiLanguage } from '../i18n/uiLanguage';
+import { sessionStore } from '../utils/sessionStore';
 
 const API_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
 
@@ -74,7 +75,7 @@ export interface MenuToggleResponse {
  * Lädt das Startmenü des Users
  */
 export async function loadStartMenu(): Promise<MenuResponse> {
-  const token = localStorage.getItem('token');
+  const token = sessionStore.getItem('token');
   
   if (!token) {
     throw new Error('Nicht angemeldet');
@@ -97,7 +98,7 @@ export async function loadStartMenu(): Promise<MenuResponse> {
  * Lädt ein App-Menü (z.B. PERSONALWESEN, ADMINISTRATION)
  */
 export async function loadAppMenu(appName: string): Promise<MenuResponse> {
-  const token = localStorage.getItem('token');
+  const token = sessionStore.getItem('token');
   
   if (!token) {
     throw new Error('Nicht angemeldet');
@@ -120,7 +121,7 @@ export async function loadAppMenu(appName: string): Promise<MenuResponse> {
  * Logout - Beendet Session
  */
 export async function logout(): Promise<void> {
-  const token = localStorage.getItem('token');
+  const token = sessionStore.getItem('token');
   
   if (!token) {
     return;
@@ -137,14 +138,13 @@ export async function logout(): Promise<void> {
       }
     );
   } finally {
-    // Token immer löschen, auch bei Fehler
-    localStorage.removeItem('token');
-    localStorage.removeItem('selectedMandant');
+    // Anmeldedaten dieses Tabs immer löschen, auch bei Fehler
+    sessionStore.clear();
   }
 }
 
 export async function getLastNavigation(): Promise<LastNavigationState> {
-  const token = localStorage.getItem('token');
+  const token = sessionStore.getItem('token');
   if (!token) throw new Error('Nicht angemeldet');
 
   const response = await axios.get<LastNavigationState>(`${API_URL}/menu/last-navigation`, {
@@ -154,7 +154,7 @@ export async function getLastNavigation(): Promise<LastNavigationState> {
 }
 
 export async function putLastNavigation(payload: LastNavigationState): Promise<LastNavigationState> {
-  const token = localStorage.getItem('token');
+  const token = sessionStore.getItem('token');
   if (!token) throw new Error('Nicht angemeldet');
 
   const response = await axios.put<LastNavigationState>(`${API_URL}/menu/last-navigation`, payload, {
@@ -164,7 +164,7 @@ export async function putLastNavigation(payload: LastNavigationState): Promise<L
 }
 
 export async function getMenuToggleState(menuGuid: string): Promise<MenuToggleResponse> {
-  const token = localStorage.getItem('token');
+  const token = sessionStore.getItem('token');
   if (!token) throw new Error('Nicht angemeldet');
 
   const response = await axios.get<MenuToggleResponse>(`${API_URL}/gcs/menu/toggle/${encodeURIComponent(menuGuid)}`, {
@@ -174,7 +174,7 @@ export async function getMenuToggleState(menuGuid: string): Promise<MenuToggleRe
 }
 
 export async function setMenuToggleState(menuGuid: string, toggle: number): Promise<MenuToggleResponse> {
-  const token = localStorage.getItem('token');
+  const token = sessionStore.getItem('token');
   if (!token) throw new Error('Nicht angemeldet');
 
   const response = await axios.post<MenuToggleResponse>(
